@@ -72,15 +72,15 @@ Don't weaken these rules. If a new kind of secret file is introduced (service-ac
 - `UPPER_SNAKE_CASE`, prefixed by the service it belongs to (`MONGODB_URI`, `NEXTAUTH_SECRET`, future `RESEND_API_KEY`).
 - Names describe the purpose, not the value. A variable is either secret or public. Never mix the two in one value.
 
-### 3.4 Validate at startup
+### 3.4 Validate before use
 
-All server code reads configuration through **`src/lib/env.ts`** (`server-only`), which parses `process.env` once with a Zod schema (errors-and-validation.md §2.4):
+All server code reads configuration through **`src/lib/env.ts`** (`server-only`). It has two Zod schemas so scripts that only touch the database don't need auth secrets: `getDatabaseEnv()` (`MONGODB_URI`) and `getAuthEnv()` (`NEXTAUTH_SECRET`, `NEXTAUTH_URL`). Each parses `process.env` on first call and caches the result (errors-and-validation.md §2.4):
 
 - required variables are present (`MONGODB_URI`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`)
 - formats are right (URLs parse; `NEXTAUTH_SECRET` is at least 32 characters; production `NEXTAUTH_URL` is `https://`)
-- **a missing or invalid variable stops the server at startup** with a message naming the **variable**, never printing its **value**
+- **a missing or invalid variable throws on first use** (the first database connection or auth request) with a message naming the **variable**, never printing its **value**. Validation is lazy so `next build` runs without production secrets. Smoke-test a deploy by loading `/sign-in` and signing in.
 
-Code uses `env.MONGODB_URI`, never `process.env.MONGODB_URI` scattered around the codebase. (NextAuth and `withAuth` also read `NEXTAUTH_*` directly, which is expected.)
+Code uses `getDatabaseEnv().MONGODB_URI`, never `process.env.MONGODB_URI` scattered around the codebase. (NextAuth and `withAuth` also read `NEXTAUTH_*` directly, which is expected.)
 
 ---
 
@@ -153,7 +153,7 @@ The browser is untrusted. Anything sent to it (HTML, the RSC payload, JS bundles
 - secrets or env values (never `console.log(process.env)` or the `env` object, even in debugging)
 - passwords, password hashes, session tokens, `sid`, token hashes
 - `Cookie`, `Set-Cookie`, and `Authorization` headers, or whole request/response header sets
-- full request bodies or `FormData` (log field *names* for validation failures, errors-and-validation.md §4.4)
+- full request bodies or Server Action inputs (log field *names* for validation failures, errors-and-validation.md §4.4)
 - connection strings (`MONGODB_URI`). Driver errors can include the host. Log the error code and a sanitized message.
 - expense descriptions, notes, and amounts unless strictly needed for a specific investigation
 
@@ -187,7 +187,7 @@ The browser is untrusted. Anything sent to it (HTML, the RSC payload, JS bundles
 
 Before each production deploy:
 
-- [ ] Every required variable (§2) is set in the host's secret store for **this** environment, and `src/lib/env.ts` passes at startup.
+- [ ] Every required variable (§2) is set in the host's secret store for **this** environment, and `src/lib/env.ts` validation passes (sign in once after deploying).
 - [ ] `NODE_ENV=production`, the site is served only over **HTTPS**, and `NEXTAUTH_URL` is the `https://` production URL.
 - [ ] Production uses its **own** database and database user (least privilege, TLS, network-restricted) and its own `NEXTAUTH_SECRET`.
 - [ ] No secrets in the build: the image or artifact contains no `.env*` files and no secret build args. `NEXT_PUBLIC_` variables contain nothing secret.
@@ -209,7 +209,7 @@ Please **don't open a public issue** for security problems. Report them privatel
 
 These add to `docs/AI-workflow.md`:
 
-- Never write a real secret into code, config, docs, tests, commit messages, or PRs. Use placeholders and `env.X` lookups.
+- Never write a real secret into code, config, docs, tests, commit messages, or PRs. Use placeholders and `getDatabaseEnv()` / `getAuthEnv()` lookups.
 - Don't print, quote, or summarize the contents of `.env.local` or any secret file in chat or tool output. If a secret's value has to be checked, confirm only that it's set and well-formed.
 - Never send secrets, connection strings, or user data to external services (web searches, pastebins, third-party APIs).
 - Don't commit or stage `.env*` files (except `.env.example`), even when asked. Warn instead.

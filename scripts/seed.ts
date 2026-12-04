@@ -1,11 +1,14 @@
 /**
  * Seeds two sample users with categories, sessions and expenses.
  *   npx tsx --conditions=react-server --env-file=.env.local scripts/seed.ts
- * Refuses to run if either sample user already exists. Monthly summaries are
- * built through recordExpenseCreated(), not inserted directly.
+ * Both users sign in with the password in SEED_PASSWORD (.env.local, at least
+ * 12 characters). Refuses to run against a non-local database, in production,
+ * or if either sample user already exists. Monthly summaries are built through
+ * recordExpenseCreated(), not inserted directly.
  */
 import mongoose, { Types } from "mongoose";
 
+import { hashPassword } from "@/lib/auth/password";
 import { connectDB } from "@/lib/db/connect";
 import {
   CategoryModel,
@@ -15,20 +18,18 @@ import {
   UserModel,
 } from "@/lib/db/models";
 import { recordExpenseCreated } from "@/lib/data/monthly-summaries";
+import { getDatabaseEnv } from "@/lib/env";
 
 const id = (suffix: string) => new Types.ObjectId(`665f0000000000000000${suffix}`);
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const at = (iso: string) => new Date(iso);
 
-// Placeholder: no password matches it. Replace once auth picks a hashing library.
-const PLACEHOLDER_HASH = "$2b$12$REPLACE_WITH_REAL_BCRYPT_HASH";
-
 const ALEX = id("0001");
 const SAM = id("0002");
 
 const users = [
-  { _id: ALEX, email: "alex.rivera@example.com", passwordHash: PLACEHOLDER_HASH, name: "Alex Rivera", currency: "USD", timezone: "America/New_York", createdAt: at("2026-09-28T14:05:00Z"), updatedAt: at("2026-09-28T14:05:00Z") },
-  { _id: SAM, email: "sam.okafor@example.com", passwordHash: PLACEHOLDER_HASH, name: "Sam Okafor", currency: "EUR", timezone: "Europe/Berlin", createdAt: at("2026-10-30T09:12:00Z"), updatedAt: at("2026-10-30T09:12:00Z") },
+  { _id: ALEX, email: "alex.rivera@example.com", name: "Alex Rivera", currency: "USD", timezone: "America/New_York", createdAt: at("2026-09-28T14:05:00Z"), updatedAt: at("2026-09-28T14:05:00Z") },
+  { _id: SAM, email: "sam.okafor@example.com", name: "Sam Okafor", currency: "EUR", timezone: "Europe/Berlin", createdAt: at("2026-10-30T09:12:00Z"), updatedAt: at("2026-10-30T09:12:00Z") },
 ];
 
 // Default categories: c101–c109 for Alex, c201–c209 for Sam, in DEFAULT_CATEGORY_NAMES order.
@@ -90,7 +91,30 @@ const sessions = [
   { _id: id("a201"), userId: SAM, tokenHash: "3c8d1e0f2a4b6c8d0e1f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f", expiresAt: at("2026-12-31T00:00:00Z"), lastSeenAt: at("2026-11-22T10:40:00Z"), userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148", createdAt: at("2026-11-01T07:55:00Z"), updatedAt: at("2026-11-22T10:40:00Z") },
 ];
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Seeding writes known sample data, so it only ever touches a local development database. */
+function assertLocalDevelopment(): void {
+  const env = getDatabaseEnv();
+  if (env.NODE_ENV === "production") throw new Error("Refusing to seed: NODE_ENV is production.");
+  const hosts = env.MONGODB_URI.replace(/^mongodb(\+srv)?:\/\//, "").split(/[/?]/)[0].split("@").pop() ?? "";
+  const isLocal =
+    !env.MONGODB_URI.startsWith("mongodb+srv://") &&
+    hosts.split(",").every((host) => LOCAL_HOSTS.has(host.replace(/:\d+$/, "")));
+  if (!isLocal) throw new Error("Refusing to seed: MONGODB_URI doesn't point at a local database.");
+}
+
+function seedPassword(): string {
+  const password = process.env.SEED_PASSWORD;
+  if (!password || password.length < 12 || password.length > 128) {
+    throw new Error("Set SEED_PASSWORD in .env.local (12–128 characters) before seeding.");
+  }
+  return password;
+}
+
 async function main() {
+  assertLocalDevelopment();
+  const passwordHash = await hashPassword(seedPassword());
   await connectDB();
 
   const existing = await UserModel.find({ email: { $in: users.map((u) => u.email) } }).select("email").lean();
@@ -100,7 +124,7 @@ async function main() {
 
   // timestamps: false keeps the sample createdAt/updatedAt values. Validation still runs.
   const opts = { timestamps: false } as const;
-  await UserModel.insertMany(users, opts);
+  await UserModel.insertMany(users.map((user) => ({ ...user, passwordHash })), opts);
   await CategoryModel.insertMany(categories, opts);
   await SessionModel.insertMany(sessions, opts);
   await ExpenseModel.insertMany(expenses, opts);

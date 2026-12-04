@@ -9,11 +9,19 @@ import {
   CategoryModel,
   ExpenseModel,
   MonthlySummaryModel,
+  RateLimitModel,
   SessionModel,
   UserModel,
 } from "@/lib/db/models";
 
-const MODELS = [UserModel, SessionModel, CategoryModel, ExpenseModel, MonthlySummaryModel];
+const MODELS = [
+  UserModel,
+  SessionModel,
+  CategoryModel,
+  ExpenseModel,
+  MonthlySummaryModel,
+  RateLimitModel,
+];
 
 async function main() {
   await connectDB();

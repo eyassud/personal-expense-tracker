@@ -232,7 +232,7 @@ Protected pages read cookies, so with Cache Components they render at request ti
 ## 7. Route handlers (`/api`)
 
 - The app's own UI uses **Server Actions for mutations** and **Server Components for reads**. It doesn't call its own API.
-- `route.ts` files exist only for things that need a plain HTTP endpoint: NextAuth's handler now, and later things like a CSV export download or an external client.
+- `route.ts` files exist only for things that need a plain HTTP endpoint: NextAuth's handler now, and later a `GET`-only read such as a CSV export download. **Route handlers never change data**: every mutation is a Server Action, and NextAuth's handler is the only exception (data-mutations.md §9).
 - Resource-based paths, matching page naming: `/api/expenses/export`, never `/api/getExpenses`.
 - Each handler calls `getVerifiedUser()` first and returns `401` JSON when there's no user (auth.md §4.4). Proxy doesn't cover `/api`.
 - Type the second argument with `RouteContext<"/api/…">`. `params` is a Promise.

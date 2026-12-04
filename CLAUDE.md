@@ -15,6 +15,7 @@ Before writing code for a feature, read the relevant files in `docs/` and follow
 - `docs/AI-workflow.md`: how AI-assisted work runs here (understand → plan → approval → implement → verify → report). Applies to every task.
 - `docs/best-practices.md`: React/Next.js performance and correctness rules, adapted from Vercel's React Best Practices. Read it before writing or reviewing any React component, page, Server Action, route handler, or data-fetching code.
 - `docs/routing.md`: App Router structure, the route map, naming conventions, Proxy protection of `/app/*`, overlays as routes, and navigation. Read it before adding or moving any route, layout, `page.tsx`, `route.ts`, or search param.
+- `docs/data-mutations.md`: how data changes. Every mutation is a Server Action taking one typed input object validated with Zod: no `FormData`, no client-side writes, no mutating route handlers (NextAuth's `/api/auth/*` is the only exception). Covers action anatomy, the client calling pattern, cache updates (`updateTag`), and the security checklist. Read it before writing any Server Action, form submission, or anything that writes data.
 - `docs/errors-and-validation.md`: Zod 4 validation (shared schemas, `safeParse`, friendly messages), the Server Action result contract, error logging, and error display (HeroUI `Alert` + `FieldError`, no error toasts, no technical details). Read it before writing any form, Server Action, route handler, `error.tsx`, or input parsing.
 - `docs/SECURITY.md`: secrets and environment variables (never hardcode, never commit `.env*`, server-only, validated `env`), secret storage and rotation, keeping data out of the client and logs, database and tooling security, and safe deployment. Read it before touching config, env vars, scripts, logging, dependencies, deployment, or anything that handles secrets.
 - `docs/UI.md`: the UI spec. Read it before building or changing any page, component, form or layout.
@@ -24,7 +25,7 @@ If what you're asked to do conflicts with a doc, point out the conflict and ask 
 
 ## Project state
 
-A `create-next-app` project becoming a personal expense tracker. The MongoDB connection and schemas are set up, but there's no auth, app logic, or tests yet: `src/app/page.tsx` is still the starter page.
+A personal expense tracker. MongoDB, schemas and authentication (NextAuth v4 credentials: sign-up, sign-in, sign-out, settings for password change, sign out everywhere and account deletion) are in place. The `/app` Overview is a placeholder; expenses, categories, the dashboard and tests are not built yet.
 
 ## Commands
 

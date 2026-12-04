@@ -37,15 +37,16 @@ const [summary, previousSummary, recent, categories] = await Promise.all([
 
 ```ts
 const userPromise = requireUser();
-const inputPromise = parseExpenseForm(formData);      // validation doesn't need the user
-const [{ userId }, input] = await Promise.all([userPromise, inputPromise]);
+const parsed = createExpenseSchema.safeParse(input);   // validation doesn't need the user
+if (!parsed.success) return validationFailed(parsed.error);
+const { userId } = await userPromise;
 ```
 
 The authorization rule still holds: **no data access happens before `requireUser()` has resolved** (auth.md §4.3). Only work that touches no user data may start early.
 
 **§1.2 Defer `await` until needed.** Return early before expensive awaits. Example: validate the id format (`Types.ObjectId.isValid`) before querying, and return `null` for an invalid id with no database call.
 
-**§1.1 Check cheap conditions before async flags.** In `cheap && await expensive` checks, test the synchronous condition first. Example: check `formData` has changed before re-querying a category for its ownership check.
+**§1.1 Check cheap conditions before async flags.** In `cheap && await expensive` checks, test the synchronous condition first. Example: check the parsed input has changed before re-querying a category for its ownership check.
 
 **§1.6 Strategic Suspense boundaries.** Don't `await` data at the top of a page. Put each data-dependent region in its own async component inside `<Suspense>`, so the shell (header, page title, toolbar) renders immediately. Cache Components requires this for request-time data anyway. Fallbacks are HeroUI `Skeleton` layouts matching the final content (UI.md §7.2), which also covers the source's "avoid layout shift" warning. To share one fetch between sibling components, create the promise once in the parent and unwrap it with `use()` in each child.
 

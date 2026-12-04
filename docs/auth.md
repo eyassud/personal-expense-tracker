@@ -137,7 +137,7 @@ async function verifySession(): Promise<{ userId: string } | null> {
     headers: Object.fromEntries(await headers()),
     cookies: Object.fromEntries((await cookies()).getAll().map((c) => [c.name, c.value])),
   };
-  const token = await getToken({ req: req as never, secret: process.env.NEXTAUTH_SECRET });
+  const token = await getToken({ req: req as never, secret: getAuthEnv().NEXTAUTH_SECRET });
   if (!token?.sub || !token.sid) return null;
   // 1. SessionModel.findByTokenHash(sha256(token.sid)): ignores records past expiresAt (absolute limit)
   // 2. record.userId must equal token.sub
@@ -227,7 +227,7 @@ If a developer forgot `userId` in step 3, the ownership guard throws and the req
 
 ### 6.1 Sign up (app-owned; NextAuth has no sign-up)
 
-1. `<SignUpForm>` (client) submits to the server action `signUp(formData)`, which:
+1. `<SignUpForm>` (client) calls the server action `signUp(input: SignUpInput)` with a typed object (data-mutations.md §4), which:
    - validates with Zod: name (1–100), email (normalized: trimmed and lowercased, ≤ 254), password (**12–128 characters**; no composition rules, per NIST SP 800-63B; spaces and Unicode allowed), and timezone (browser-supplied hidden field, validated against `Intl`);
    - rate-limits by IP (§7.3);
    - calls `createUserWithPassword()`, which hashes with Argon2id and inserts the user (currency defaults to USD);
@@ -243,8 +243,9 @@ If a developer forgot `userId` in step 3, the ownership guard throws and the req
    - Parses with Zod. Invalid input → `null`.
    - Checks the rate limit for **email + IP** (§7.3). The IP comes from `req.headers["x-forwarded-for"]`, trusted only behind a known proxy. Over the limit → `throw new Error("rate_limited")`, which reaches the client as `result.error === "rate_limited"`.
    - `verifyCredentials(email, password)` loads the user with `.select("+passwordHash")` and verifies with Argon2. **If no user exists, it still verifies against a fixed dummy hash**, so response timing doesn't reveal which emails exist.
-   - Success → returns `{ id, name, email }` only. Failure → `null` (the client gets `result.error === "CredentialsSignin"`).
-3. `jwt` callback with `trigger === "signIn"`: creates the session record. It makes a random 32-byte `sid` (`crypto.randomBytes`), stores `sha256(sid)` as `tokenHash` with `expiresAt` (now + 30 days), `userAgent`, and `lastSeenAt`, and sets `token.sub = user.id` and `token.sid = sid`. A fresh `sid` on every sign-in prevents session fixation. On other calls it returns the token unchanged, with no database work.
+   - Failure → counts a hit against both sign-in limits and returns `null` (the client gets `result.error === "CredentialsSignin"`).
+   - Success → clears the email + IP counter and creates the session record with `createSessionRecord()` (`src/lib/auth/session.ts`). It makes a random 32-byte `sid` (`crypto.randomBytes`) and stores `sha256(sid)` as `tokenHash` with `expiresAt` (now + 30 days), `userAgent`, and `lastSeenAt`. This happens in `authorize` rather than the `jwt` callback because only `authorize` receives the request (for the user agent). It returns `{ id, name, email, sid }`. A fresh `sid` on every sign-in prevents session fixation.
+3. `jwt` callback: when `user` is present (right after `authorize`), sets `token.sub = user.id` and `token.sid = user.sid`. On other calls it returns the token unchanged, with no database work.
 4. `session` callback: exposes **only** `user.id`, `user.name`, `user.email`, never `sid`.
 5. `redirect` callback: returns the target only if it's a relative path starting with `/app` (or the same origin + `/app…`), otherwise `${baseUrl}/app`. The client then navigates to `result.url` (or `/app`).
 6. Errors: the form shows one message in an `Alert`: **"Email or password is incorrect"**, or "Too many attempts. Try again in a few minutes." for `rate_limited`. It never says which field was wrong.
@@ -303,7 +304,7 @@ Browser ──cookie──▶ Proxy (withAuth): valid JWT? ──no──▶ /si
 
 | Control | Requirement |
 |---|---|
-| Rate limiting | Sign-in: 5 failures per 15 min per email+IP, and 50 per 15 min per IP. Sign-up: 5 per hour per IP. Stored in a `rateLimits` collection keyed by a SHA-256 of the key, with a TTL index. It isn't per-user data, so it doesn't use `ownedByUser`. Writes go through `src/lib/auth/rate-limit.ts` only. |
+| Rate limiting | Sign-in: 5 failures per 15 min per email+IP, and 50 per 15 min per IP. Sign-up: 5 per hour per IP. Stored in the `ratelimits` collection (`RateLimitModel`) keyed by a SHA-256 of the key, with a TTL index. It isn't per-user data, so it doesn't use `ownedByUser`. Writes go through `src/lib/auth/rate-limit.ts` only. |
 | Passwords | Argon2id; 12–128 characters; never logged, never returned (`select: false`); re-hash on sign-in if the parameters have changed. |
 | Account enumeration | Same message and similar timing for unknown email vs wrong password (dummy hash). Sign-up gives a generic error for an existing email. |
 | Open redirects | `callbackUrl` must resolve to a same-origin path starting with `/app` (`redirect` callback). |

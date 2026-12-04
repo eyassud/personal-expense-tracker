@@ -5,7 +5,7 @@ How the app validates input and how it handles and shows errors. Two rules sit a
 1. **Every input is validated with Zod on the server**, using one shared set of schemas. Client-side validation is a convenience. The server is always the authority.
 2. **Users see clear, friendly messages, never technical details.** Every visible error banner is a **HeroUI `Alert`**. Field-level problems also show HeroUI **`FieldError`** under the input, so the message is tied to the field for screen readers. Stack traces, raw error messages, database or Zod output, and internal codes never reach the screen.
 
-> Read with: `docs/auth.md` (auth errors, enumeration rules, rate limits), `docs/UI.md` (component usage, §7 states), `docs/routing.md` (`error.tsx` / `not-found.tsx` placement, search params), `docs/best-practices.md` (§3.1 actions validate and authorize inside themselves).
+> Read with: `docs/data-mutations.md` (Server Actions with typed inputs, the only way data changes), `docs/auth.md` (auth errors, enumeration rules, rate limits), `docs/UI.md` (component usage, §7 states), `docs/routing.md` (`error.tsx` / `not-found.tsx` placement, search params), `docs/best-practices.md` (§3.1 actions validate and authorize inside themselves).
 >
 > Check versions before coding: **Zod 4** (`zod@^4`, currently 4.6.x; v3 APIs such as `.flatten()` and `z.string().email()` are deprecated) and **Next.js 16.5** (`error.tsx` receives `{ error, retry }`; see `node_modules/next/dist/docs/app/getting-started/error-handling.md` and `api-reference/file-conventions/error.md`). Adding `zod` is a dependency change and needs an approved plan (AI-workflow.md).
 
@@ -33,13 +33,12 @@ Following the Next.js guidance: **expected errors are return values, not excepti
 ```
 src/lib/validation/
   primitives.ts        Shared field schemas: objectId, money, dateOnly, month, email, password, name, text limits
-  form-data.ts         formDataToObject(): FormData → plain object (repeated keys → arrays)
   results.ts           ActionResult type, validationFailed(), AppError, error codes
   messages.ts          User-facing message text for shared rules
-  expense.ts           expenseInputSchema, expenseFiltersSchema (search params)
+  expense.ts           createExpenseSchema, updateExpenseSchema, expenseFiltersSchema (search params)
   category.ts          categoryNameSchema, categoryInputSchema
   account.ts           signUpSchema, signInSchema, changePasswordSchema, deleteAccountSchema, settingsSchema
-src/lib/env.ts         Environment variable schema (server-only), validated at startup
+src/lib/env.ts         Environment variable schemas (server-only), validated on first use
 ```
 
 - Schemas are **isomorphic**: no `server-only` imports and no database access, so client components can reuse them for instant feedback. (Auth schemas that `docs/auth.md` mentions as `src/lib/auth/schemas.ts` live here in `account.ts`.)
@@ -77,11 +76,11 @@ src/lib/env.ts         Environment variable schema (server-only), validated at s
 
 ### 2.4 Reading input
 
-- **Server Actions** receive `FormData`. Turn it into an object with `formDataToObject(formData, { arrays: ["category"] })`, which handles repeated keys and skips `File` values unless the schema expects them, then `safeParse`.
+- **Server Actions** receive one plain object typed as `z.input<typeof schema>`, never `FormData` (data-mutations.md §4). The type is erased at runtime, so the action still runs `safeParse(input)` first and uses only `parsed.data` afterwards.
 - **Search params** use schemas where every field has `.catch(default)`, so an invalid or unknown value **falls back to the default instead of erroring** (routing.md §4.3).
 - **Dynamic params** (`[expenseId]`) go through `objectId.safeParse`. Failure → `notFound()`, the same as a missing record.
-- **Route handler JSON bodies**: read with `await request.json()` inside `try` (malformed JSON → 400), then `safeParse`.
-- **Environment variables**: `src/lib/env.ts` (`server-only`) parses `process.env` once at module load with `parse` (`MONGODB_URI` as a URL, `NEXTAUTH_SECRET` at least 32 characters, `NEXTAUTH_URL` as a URL), so a misconfigured deploy fails at startup with a clear server log. Never on a user's screen. Code reads `env.X`, not `process.env.X`.
+- **Route handler query params**: route handlers are `GET`-only reads (data-mutations.md §9), so their input is `request.nextUrl.searchParams`, parsed with `safeParse` (invalid → 400).
+- **Environment variables**: `src/lib/env.ts` (`server-only`) parses `process.env` with `safeParse` on first use and caches it: `getDatabaseEnv()` (`MONGODB_URI` as a `mongodb://` URL) and `getAuthEnv()` (`NEXTAUTH_SECRET` at least 32 characters, `NEXTAUTH_URL` as an http(s) URL, `https://` in production). A misconfigured deploy fails on its first database or auth request with a server log naming the variable, never its value, and never on a user's screen. Code calls these getters, not `process.env.X`.
 
 ### 2.5 Client-side validation
 
@@ -111,7 +110,7 @@ export type ActionResult<T = undefined> =
 - **Success:** `{ ok: true, data }`, where `data` is a minimal DTO (best-practices.md §3.6) or `undefined`.
 - **Never in a result:** stack traces, `error.message` from caught errors, Mongo error codes or messages, Zod issue objects, user ids of other records, or anything from `passwordHash` / sessions.
 
-Clients use the action with `useActionState` (or a transition with `isPending`), and pass `fieldErrors` to HeroUI `Form`'s **`validationErrors`** prop. HeroUI then marks those fields invalid and shows each message in that field's `FieldError`.
+Clients call the action with a typed input inside `startTransition` (`useTransition` gives `isPending`), keep the result in state, and pass `fieldErrors` to HeroUI `Form`'s **`validationErrors`** prop. HeroUI then marks those fields invalid and shows each message in that field's `FieldError`.
 
 ---
 
@@ -123,13 +122,13 @@ Every exported Server Action goes through one wrapper so errors are handled the 
 
 ```ts
 // src/lib/actions/run-action.ts  (server-only)
-export async function runAction<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+export async function runAction<T>(name: string, fn: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   try {
     return await fn();
   } catch (err) {
     unstable_rethrow(err);                       // let redirect() / notFound() through (next/navigation)
     if (err instanceof AppError) return err.toResult();
-    const reference = logServerError(err);       // full detail to server logs, returns a short id
+    const reference = logServerError(err, { action: name }); // full detail to server logs, returns a short id
     return {
       ok: false,
       formError: {
@@ -146,13 +145,13 @@ A typical action:
 
 ```ts
 "use server";
-export async function createExpense(_prev: ActionResult<ExpenseDTO>, formData: FormData) {
-  return runAction(async () => {
-    const parsed = expenseInputSchema.safeParse(formDataToObject(formData));
+export async function createExpense(input: CreateExpenseInput): Promise<ActionResult<ExpenseDTO>> {
+  return runAction("createExpense", async () => {
+    const parsed = createExpenseSchema.safeParse(input);
     if (!parsed.success) return validationFailed(parsed.error);
-    const expense = await createExpenseForCurrentUser(parsed.data); // DAL: requireUser(), ownership, AppError
-    revalidateExpenses();
-    return { ok: true, data: expense };
+    const { userId, expense } = await createExpenseForCurrentUser(parsed.data); // DAL: requireUser(), ownership, AppError
+    updateTag(`expenses:${userId}`);                                             // data-mutations.md §7
+    return success(expense);
   });
 }
 ```
@@ -172,15 +171,14 @@ Notes:
 They return JSON with the right status and a stable shape. They never return an HTML error page or a stack trace:
 
 ```json
-{ "error": { "code": "VALIDATION_FAILED", "message": "Check the highlighted fields.", "fieldErrors": { "amount": ["Enter an amount."] } } }
+{ "error": { "code": "VALIDATION_FAILED", "message": "Check the request and try again." } }
 ```
 
 | Status | When |
 |---|---|
-| 400 | Malformed JSON or Zod validation failed (`fieldErrors` included) |
+| 400 | Invalid query params (Zod validation failed) |
 | 401 | No verified user (auth.md §4.4) |
 | 404 | Record missing or not owned |
-| 409 | Domain conflict (e.g. name taken) |
 | 429 | Rate limited (with `Retry-After`) |
 | 500 | Unexpected: generic message and `reference` only |
 
@@ -267,7 +265,7 @@ They return JSON with the right status and a stable shape. They never return an 
 
 ## 7. Checklist
 
-- [ ] Every input (form, search param, dynamic param, JSON body, env var) is parsed by a shared Zod schema in `src/lib/validation/` (env: `src/lib/env.ts`).
+- [ ] Every input (Server Action input, search param, dynamic param, route handler query, env var) is parsed by a shared Zod schema in `src/lib/validation/` (env: `src/lib/env.ts`).
 - [ ] Objects use `z.strictObject` with no `userId`. User input uses `safeParse`. Every breakable rule has a friendly `error` message.
 - [ ] Limits match Mongoose. Money becomes integer cents, dates become UTC midnight.
 - [ ] Server Actions return `ActionResult` through `runAction`, with `unstable_rethrow` in place. No validation or domain error is thrown to the client.
