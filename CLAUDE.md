@@ -4,6 +4,24 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
+## Plan first, code after approval
+
+Don't write, change or delete code, config, dependencies or schemas until the developer has explicitly approved a plan for that change. First propose a plan: goal, architecture, files, and implementation steps, using the template in `docs/AI-workflow.md`. Then wait. Questions, silence, or vague reactions are not approval. If the approved plan turns out to be wrong during implementation, stop and propose the change before going on. The full workflow is in `docs/AI-workflow.md`.
+
+## Project docs come first
+
+Before writing code for a feature, read the relevant files in `docs/` and follow them. Start by listing `docs/` to see what's there; a feature may touch more than one doc.
+
+- `docs/AI-workflow.md`: how AI-assisted work runs here (understand → plan → approval → implement → verify → report). Applies to every task.
+- `docs/best-practices.md`: React/Next.js performance and correctness rules, adapted from Vercel's React Best Practices. Read it before writing or reviewing any React component, page, Server Action, route handler, or data-fetching code.
+- `docs/routing.md`: App Router structure, the route map, naming conventions, Proxy protection of `/app/*`, overlays as routes, and navigation. Read it before adding or moving any route, layout, `page.tsx`, `route.ts`, or search param.
+- `docs/errors-and-validation.md`: Zod 4 validation (shared schemas, `safeParse`, friendly messages), the Server Action result contract, error logging, and error display (HeroUI `Alert` + `FieldError`, no error toasts, no technical details). Read it before writing any form, Server Action, route handler, `error.tsx`, or input parsing.
+- `docs/SECURITY.md`: secrets and environment variables (never hardcode, never commit `.env*`, server-only, validated `env`), secret storage and rotation, keeping data out of the client and logs, database and tooling security, and safe deployment. Read it before touching config, env vars, scripts, logging, dependencies, deployment, or anything that handles secrets.
+- `docs/UI.md`: the UI spec. Read it before building or changing any page, component, form or layout.
+- `docs/auth.md`: authentication (NextAuth v4, stable; not v5), route protection for `/app/*`, sessions, and per-user data ownership. Read it before touching sign-in/up/out, sessions, any route, server action, route handler, or anything in `src/lib/data/`.
+
+If what you're asked to do conflicts with a doc, point out the conflict and ask which one wins before going ahead. Don't quietly break the doc. When a change makes a doc out of date, update the doc in the same change. When you add a new doc, list it here.
+
 ## Project state
 
 A `create-next-app` project becoming a personal expense tracker. The MongoDB connection and schemas are set up, but there's no auth, app logic, or tests yet: `src/app/page.tsx` is still the starter page.
@@ -35,4 +53,5 @@ No test runner is configured.
   - **Monthly summaries:** only `src/lib/data/monthly-summaries.ts` writes them. Expense create/edit/delete code must call `recordExpenseCreated/Updated/Deleted` after its write, and `recordExpenseUpdated` needs the expense as it was before the write. There are no transactions (standalone MongoDB); a failed update rebuilds the affected month.
   - **Categories:** hard-delete only when no expense uses one, otherwise set `isArchived`.
   - **Account lifecycle:** `seedDefaultCategories` at signup and `deleteUserAndData` for deletion, both in `src/lib/data/account.ts`.
+- **MongoDB MCP server** (`.mcp.json`, `mongodb-mcp-server` pinned) points at the local `personal-expense-tracker` DB, read-only (`MDB_MCP_READ_ONLY`), with telemetry off. Pass `connectionId: "preconfigured"` to its tools. Use it for reading and debugging data. Don't lift read-only to change data: its writes would skip the `ownedByUser` guard and not update `monthlySummaries`. Change user data through `src/lib/data/` or the scripts.
 - Fonts are Geist / Geist Mono from `next/font/google`, exposed as `--font-geist-sans` / `--font-geist-mono`.
