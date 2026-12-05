@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "mongodb": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "mongodb-mcp-server@3.4.0"
+      ],
+      "env": {
+        "MDB_MCP_CONNECTION_STRING": "mongodb://127.0.0.1:27017/personal-expense-tracker",
+        "MDB_MCP_TELEMETRY": "disabled",
+        "MDB_MCP_READ_ONLY": "true"
+      }
+    }
+  }
+}
