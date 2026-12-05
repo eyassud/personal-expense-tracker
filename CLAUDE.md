@@ -25,7 +25,7 @@ If what you're asked to do conflicts with a doc, point out the conflict and ask 
 
 ## Project state
 
-A personal expense tracker. MongoDB, schemas and authentication (NextAuth v4 credentials: sign-up, sign-in, sign-out, settings for password change, sign out everywhere and account deletion) are in place. The `/app` Overview is a placeholder; expenses, categories, the dashboard and tests are not built yet.
+A personal expense tracker. MongoDB, schemas and authentication (NextAuth v4 credentials: sign-up, sign-in, sign-out, settings for password change, sign out everywhere and account deletion) are in place. The `/app` Overview is a placeholder. Unit tests cover the auth, validation and logging modules in `src/lib/`. Expenses, categories and the dashboard are not built yet.
 
 ## Commands
 
@@ -38,7 +38,10 @@ A personal expense tracker. MongoDB, schemas and authentication (NextAuth v4 cre
 
 Scripts in `scripts/` run through `tsx --conditions=react-server --env-file=.env.local`. The `react-server` condition lets them import `server-only` modules.
 
-No test runner is configured.
+- `npm test` runs the unit tests once (Vitest, `vitest.config.mts`). Tests sit next to the code as `*.test.ts` and import from `vitest` explicitly. They never touch the database: models, `connectDB` and Next.js/NextAuth APIs are mocked, and `server-only` is aliased to a stub (`src/test/server-only.ts`).
+- `npm run test:coverage` runs the unit tests with V8 coverage of `src/` (components and pages excluded). The report prints in the terminal and is written to `coverage/` (gitignored); open `coverage/index.html` for the details. No thresholds are enforced.
+
+The `unit-test-writer` subagent (`.claude/agents/unit-test-writer.md`) writes and runs unit tests for the current branch's changes. It is manual only: invoke it only when the developer asks for it by name. It returns a test plan first and writes tests only after that plan is approved.
 
 ## Stack and non-obvious setup
 

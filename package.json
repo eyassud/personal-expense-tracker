@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "db:indexes": "tsx --conditions=react-server --env-file=.env.local scripts/sync-indexes.ts",
-    "db:rebuild-summaries": "tsx --conditions=react-server --env-file=.env.local scripts/rebuild-summaries.ts"
+    "db:rebuild-summaries": "tsx --conditions=react-server --env-file=.env.local scripts/rebuild-summaries.ts",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@gravity-ui/icons": "2.24.1",
@@ -31,13 +33,15 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "5.1.2"
   }
 }
