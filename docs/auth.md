@@ -56,7 +56,7 @@ src/
       layout.tsx                   App shell (UI only, NOT an auth check; see §4.4)
       _components/sign-out-button.tsx  "use client": calls signOut({ callbackUrl: "/sign-in" })
       page.tsx                     /app  (Overview)
-      expenses/page.tsx            /app/expenses   (+ new/, [expenseId]/edit/, @modal/: see docs/routing.md)
+      expenses/page.tsx            /app/expenses   (add / edit / delete are dialogs on this page: see docs/routing.md §5)
       categories/page.tsx          /app/categories
       settings/page.tsx            /app/settings
   lib/

@@ -156,7 +156,7 @@ The grid is `grid gap-4 md:grid-cols-2 lg:grid-cols-3`:
 
 ### 4.3 Expenses (`/app/expenses`)
 
-**Page header:** `h1` "Expenses" and a primary **Add expense** button (hidden below `sm`, where the header button covers it).
+**Page header:** `h1` "Expenses", then a primary **Add expense** button above the list on every screen size (the header's global button isn't built: routing.md §5).
 
 **Toolbar** (`Toolbar aria-label="Filter expenses"`, `flex flex-col gap-3 md:flex-row md:items-end`):
 - `SearchField` (label "Search", visually hidden with `sr-only` on `Label`) that filters description and notes, debounced at 300 ms.
@@ -173,16 +173,16 @@ The grid is `grid gap-4 md:grid-cols-2 lg:grid-cols-3`:
 - Columns: **Date** (`allowsSorting`, default descending), **Description** (`isRowHeader`, `truncate`, with notes shown via `Tooltip` on an info icon if present), **Category** (`Chip size="sm" variant="soft"`; archived categories get an extra "Archived" `Chip`), **Amount** (`allowsSorting`, right-aligned, `tabular-nums`), **Actions** (column header `sr-only` "Actions").
 - Actions cell: a `Dropdown` triggered by `Button isIconOnly variant="ghost" aria-label="Actions for {description}"` with **Edit** and **Delete** (danger).
 - `Table.Body renderEmptyState` → `EmptyState` "No expenses match these filters" plus a **Clear filters** button.
-- Below the table: `Pagination` with 25 per page, cursor-based on `{ date, _id }`. Include Previous / Next and page links where known.
+- Below the table: `Pagination` with 25 per page, cursor-based on `{ date, _id }`: **Newer** / **Older** (Previous / Next). Cursor pages have no page numbers.
 
-**Results, below `md`:** don't squeeze the table. Render a list of `Card variant="secondary"` rows, grouped under a `Typography.Heading level={2}` per day ("Today", "Yesterday", "Mon, 30 Nov"):
+**Results, below `md`:** don't squeeze the table. Render a list of `Card variant="secondary"` rows, grouped under a `Typography.Heading level={2}` per day ("Today", "Yesterday", "Mon, Nov 30"):
 - Row: description (`truncate`) and category `Chip` on the left, amount (`tabular-nums`) on the right. The whole card is one button that opens the edit `Sheet`.
 - Delete is in the edit sheet's footer, not a swipe gesture (swipe can't be discovered and isn't accessible).
-- Use "Load more" (`Button variant="secondary" className="w-full"`) instead of `Pagination`.
+- Use the same Newer / Older `Pagination` as on desktop. ("Load more" was dropped: it would keep a growing copy of server data on the client, which docs/data-fetching.md rules out.)
 
 ### 4.4 Add / edit expense
 
-One `ExpenseForm` client component at the routes `/app/expenses/new` and `/app/expenses/[expenseId]/edit`. It opens as an overlay on in-app navigation and as a full page on direct visits (`docs/routing.md` §5). It is shown in two overlay containers:
+One expense form, opened as a dialog on `/app/expenses` from **Add expense**, a row's **Edit** action, or a tapped card. It is local state, not a route (`docs/routing.md` §5). It is shown in two overlay containers:
 - **`md` and up:** `Modal` (`Modal.Dialog className="sm:max-w-lg"`) with `Modal.Heading` "Add expense" / "Edit expense" and a `Modal.CloseTrigger`.
 - **Below `md`:** `Sheet` from the bottom, with `Sheet.Handle` and `Sheet.Heading`, and the footer pinned above the keyboard.
 
@@ -238,7 +238,7 @@ Single column, `max-w-2xl`, made of stacked `Card`s, each with a `Form` and its 
 | Navigation | `Drawer` (left) | `Drawer` | Inline header links | Inline header links |
 | Add expense | Icon-only header button | Labeled header button | Labeled | Labeled |
 | Expense form | Bottom `Sheet` | Bottom `Sheet` | `Modal` | `Modal` |
-| Expense list | Day-grouped `Card`s + Load more | Same | `Table` + `Pagination` | `Table` + `Pagination` |
+| Expense list | Day-grouped `Card`s + `Pagination` | Same | `Table` + `Pagination` | `Table` + `Pagination` |
 | Filters | `Disclosure` | `Disclosure` | Inline `Toolbar` | Inline `Toolbar` |
 | Dashboard grid | 1 column | 1 column | 2 columns | 3 columns |
 | Page padding | `p-4` | `p-4` | `p-8` | `p-8` |
@@ -254,7 +254,7 @@ Rules:
 ## 6. Content and formatting
 
 - **Money:** always format from cents with `Intl.NumberFormat` and the user's currency. Never hard-code `$`. Use `tabular-nums` on every amount so columns line up.
-- **Dates:** `Intl.DateTimeFormat` in the user's locale. Lists use relative group headings ("Today", "Yesterday"), then "Mon, 30 Nov", plus the year when it isn't the current year. Stored dates are UTC calendar days, so format them with `timeZone: "UTC"` to avoid off-by-one days.
+- **Dates:** `Intl.DateTimeFormat` with the app's fixed `en-US` locale (`src/lib/format.ts`), so server and client render the same text. Lists use relative group headings ("Today", "Yesterday"), then "Mon, Nov 30", plus the year when it isn't the current year ("Sun, Nov 30, 2025"). Stored dates are UTC calendar days, so format them with `timeZone: "UTC"` to avoid off-by-one days.
 - **Voice:** short, plain, sentence case. Buttons are verbs ("Save expense", not "OK"). Errors say what happened and what to do: "Amount must be at least $0.01."
 - **Numbers in copy:** "1 expense" / "2 expenses" via `Intl.PluralRules`.
 

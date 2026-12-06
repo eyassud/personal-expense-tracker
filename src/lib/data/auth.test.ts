@@ -39,6 +39,7 @@ const {
   createUserWithPassword,
   deleteAccount,
   getCurrentUser,
+  getUserPreferences,
   signOutEverywhere,
   verifyCredentials,
 } = await import("./auth");
@@ -214,6 +215,36 @@ describe("getCurrentUser", () => {
     findLeanReturns(null);
     await expect(getCurrentUser()).rejects.toThrow("NEXT_REDIRECT");
     expect(redirect).toHaveBeenCalledWith("/sign-in");
+  });
+});
+
+describe("getUserPreferences", () => {
+  function findLeanReturns(user: unknown) {
+    const lean = vi.fn().mockResolvedValue(user);
+    users.findOne.mockReturnValue({ lean } as never);
+    return lean;
+  }
+
+  it("returns only the currency and time zone of the signed-in user", async () => {
+    const lean = findLeanReturns({ _id: USER_ID, currency: "EUR", timezone: "Europe/Berlin" });
+    await expect(getUserPreferences()).resolves.toEqual({
+      currency: "EUR",
+      timezone: "Europe/Berlin",
+    });
+    expect(users.findOne).toHaveBeenCalledWith({ _id: USER_ID }, { currency: 1, timezone: 1 });
+    expect(lean).toHaveBeenCalled();
+  });
+
+  it("redirects to /sign-in when the account no longer exists", async () => {
+    findLeanReturns(null);
+    await expect(getUserPreferences()).rejects.toThrow("NEXT_REDIRECT");
+    expect(redirect).toHaveBeenCalledWith("/sign-in");
+  });
+
+  it("propagates a rejected session check without querying", async () => {
+    vi.mocked(requireUser).mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    await expect(getUserPreferences()).rejects.toThrow("NEXT_REDIRECT");
+    expect(users.findOne).not.toHaveBeenCalled();
   });
 });
 

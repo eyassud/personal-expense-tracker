@@ -100,6 +100,17 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
   return { id: String(user._id), name: user.name, email: user.email };
 });
 
+/** Display preferences: amounts are shown in `currency`, "today" is in `timezone`. */
+export type UserPreferences = { currency: string; timezone: string };
+
+export const getUserPreferences = cache(async (): Promise<UserPreferences> => {
+  const { userId } = await requireUser();
+  await connectDB();
+  const user = await UserModel.findOne({ _id: userId }, { currency: 1, timezone: 1 }).lean();
+  if (!user) redirect("/sign-in");
+  return { currency: user.currency, timezone: user.timezone };
+});
+
 async function loadUserWithPassword(userId: string) {
   const user = await UserModel.findOne({ _id: userId }).select("+passwordHash");
   if (!user) redirect("/sign-in");

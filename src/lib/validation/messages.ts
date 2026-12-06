@@ -17,6 +17,28 @@ export const messages = {
   timezone: {
     invalid: "Choose a valid time zone.",
   },
+  amount: {
+    required: "Enter an amount.",
+    invalid: "Enter an amount like 12.34.",
+    tooSmall: "Amount must be at least 0.01.",
+    tooLarge: "Amount must be 1,000,000,000 or less.",
+  },
+  date: {
+    required: "Choose a date.",
+    invalid: "Choose a valid date.",
+    future: "The date can't be in the future.",
+  },
+  category: {
+    required: "Choose a category.",
+    unavailable: "Choose one of your active categories.",
+  },
+  description: {
+    required: "Enter a description.",
+    tooLong: "Keep the description under 200 characters.",
+  },
+  notes: {
+    tooLong: "Keep notes under 1,000 characters.",
+  },
   form: {
     checkFields: "Check the highlighted fields",
     unexpectedTitle: "Something went wrong",
