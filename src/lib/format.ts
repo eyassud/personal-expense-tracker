@@ -56,3 +56,24 @@ export function formatDayHeading(ymd: string, todayYmd: string): string {
   if (ymd === yesterday.toISOString().slice(0, 10)) return "Yesterday";
   return formatExpenseDate(ymd, todayYmd);
 }
+
+/** The current month in a time zone, as "YYYY-MM". */
+export function currentMonthInTimeZone(timeZone: string, now = new Date()): string {
+  return todayInTimeZone(timeZone, now).slice(0, 7);
+}
+
+/** "2026-12" shifted by `delta` months: shiftMonth("2026-01", -1) → "2025-12". */
+export function shiftMonth(month: string, delta: number): string {
+  const [year, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(year, m - 1 + delta, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+/** "2026-12" → "December" (long), "Dec" (short) or "December 2026" (full). */
+export function formatMonth(month: string, style: "long" | "short" | "full"): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    timeZone: "UTC",
+    month: style === "short" ? "short" : "long",
+    year: style === "full" ? "numeric" : undefined,
+  }).format(new Date(`${month}-01T00:00:00.000Z`));
+}
