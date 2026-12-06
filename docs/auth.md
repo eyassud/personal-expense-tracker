@@ -57,7 +57,7 @@ src/
       _components/sign-out-button.tsx  "use client": calls signOut({ callbackUrl: "/sign-in" })
       page.tsx                     /app  (Overview)
       expenses/page.tsx            /app/expenses   (add / edit / delete are dialogs on this page: see docs/routing.md §5)
-      categories/page.tsx          /app/categories
+      expenses/categories/page.tsx /app/expenses/categories
       settings/page.tsx            /app/settings
   lib/
     auth/

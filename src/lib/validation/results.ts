@@ -40,6 +40,9 @@ export type AppErrorCode =
   | "RATE_LIMITED"
   | "EXPENSE_NOT_FOUND"
   | "CATEGORY_UNAVAILABLE"
+  | "CATEGORY_NAME_TAKEN"
+  | "CATEGORY_IN_USE"
+  | "CATEGORY_NOT_FOUND"
   | "DATE_IN_FUTURE";
 
 /**

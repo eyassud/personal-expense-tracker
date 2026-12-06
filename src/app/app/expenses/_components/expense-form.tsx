@@ -11,6 +11,7 @@ import {
   Form,
   Input,
   Label,
+  linkVariants,
   ListBox,
   NumberField,
   Select,
@@ -18,6 +19,7 @@ import {
   TextField,
 } from "@heroui/react";
 import { parseDate, type CalendarDate, type DateValue } from "@internationalized/date";
+import NextLink from "next/link";
 import { useState, type FormEvent, type RefObject } from "react";
 
 import { FormAlert } from "@/components/form-alert";
@@ -180,6 +182,9 @@ export function ExpenseFormFields({
         </Select.Popover>
         <FieldError />
       </Select>
+      <NextLink href="/app/expenses/categories" className={`${linkVariants().base()} -mt-2 text-sm`}>
+        Manage categories
+      </NextLink>
 
       <TextField
         isRequired

@@ -99,7 +99,7 @@ HeroUI components are interactive, so the files that render them are client comp
 | `/sign-in`, `/sign-up` | Auth (no app shell, centered card) | n/a |
 | `/app` | Dashboard: this month at a glance | Overview |
 | `/app/expenses` | Full list: search, filter, sort, paginate | Expenses |
-| `/app/categories` | Manage categories | Categories |
+| `/app/expenses/categories` | Manage categories | Categories |
 | `/app/settings` | Profile, currency, timezone, theme, sessions, danger zone | Settings |
 
 The active route is marked with `aria-current="page"`, and the link uses the `primary` button variant instead of `ghost`.
@@ -191,7 +191,7 @@ Fields, in order:
 | Field | Component | Rules |
 |---|---|---|
 | Amount | `NumberField` with `formatOptions={{ style: "currency", currency: user.currency }}`, `minValue={0.01}`, `maxValue={1_000_000_000}`, `isRequired`, `autoFocus` | Shown as currency, converted to whole cents with `Math.round(value * 100)` before submit. `inputMode="decimal"`. No stepper buttons on mobile. |
-| Category | `Select` (or `ComboBox` when there are more than 10 categories), `isRequired` | Active categories only. When editing an expense whose category is archived, show that category as the current value with an "Archived" description. |
+| Category | `Select` (or `ComboBox` when there are more than 10 categories), `isRequired` | Active categories only. When editing an expense whose category is archived, show that category as the current value with an "Archived" description. A "Manage categories" link to `/app/expenses/categories` sits under the field. |
 | Description | `TextField`, `isRequired`, `maxLength={200}` | `Description` shows a character count only after 150 characters. |
 | Date | `DatePicker`, `isRequired`, `maxValue={today}` | Defaults to today **in the user's timezone** (`today(user.timezone)` from `@internationalized/date`). Converted to UTC midnight of that calendar day before submit. |
 | Notes | `TextField` with `TextArea`, `maxLength={1000}`, optional | Collapsed under a `Disclosure` "Add notes" on create. Open on edit if notes exist. |
@@ -207,15 +207,15 @@ Behavior:
 
 `AlertDialog` with a danger icon, the heading "Delete this expense?", and a body naming the expense and amount: "“Lunch with Sam” · $18.40 will be permanently deleted." Buttons: **Cancel** (`tertiary`, default focus) and **Delete** (`danger`, `isPending`). On success: `toast("Expense deleted")`.
 
-### 4.6 Categories (`/app/categories`)
+### 4.6 Categories (`/app/expenses/categories`)
 
 - Header: `h1` "Categories" and a **New category** button (`secondary`).
 - `Tabs` with **Active** and **Archived** (count in a `Chip size="sm"` inside each tab).
-- Each tab: one `Card` holding a `ListBox` (`aria-label="Active categories"`, `selectionMode="none"`). Each `ListBox.Item` has the name, a `Description` with "12 expenses this month", and a trailing actions `Dropdown`:
-  - Active: **Rename**, **Archive**, **Delete**. *Delete* is disabled with a `Tooltip` reading "Used by 42 expenses. Archive it instead" when the category is in use, matching the rule that categories with expenses are archived, never deleted.
+- Each tab: one `Card` holding a semantic `<ul aria-label="Active categories">` (not a `ListBox`: its options can't contain interactive elements such as the actions menu). Each `<li>` has the name, muted text with "12 expenses this month" (current month in the user's timezone), and a trailing actions `Dropdown`, with a `Separator` between rows:
+  - Active: **Rename**, **Archive**, **Delete**. *Delete* is disabled when the category is in use, and the item's `Description` reads "Used by 42 expenses. Archive it instead." (a `Tooltip` would never show, because disabled menu items get no hover or focus). This matches the rule that categories with expenses are archived, never deleted.
   - Archived: **Restore**, **Delete** (only when unused).
 - Create and rename happen in a small `Modal` with one `TextField` (max 50, `isRequired`). A case-insensitive duplicate name returns the `FieldError` "You already have a category called “Groceries”".
-- Empty archived tab: `EmptyState` with the text "Archived categories appear here. They keep their past expenses but can't be picked for new ones."
+- Empty active tab: `EmptyState` with a **New category** button. Empty archived tab: `EmptyState` with the text "Archived categories appear here. They keep their past expenses but can't be picked for new ones."
 
 ### 4.7 Settings (`/app/settings`)
 

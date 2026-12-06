@@ -18,7 +18,7 @@ How URLs, folders, and navigation work in this app. Routing uses the **Next.js 1
 | `/api/auth/*` | Public | NextAuth endpoints | `api/auth/[...nextauth]/route.ts` |
 | `/app` | **Protected** | Overview (dashboard) | `app/page.tsx` |
 | `/app/expenses` | **Protected** | Expense list (paginated), with add / edit / delete dialogs (§5) | `app/expenses/page.tsx` |
-| `/app/categories` | **Protected** | Manage categories (`?tab=archived`) | `app/categories/page.tsx` |
+| `/app/expenses/categories` | **Protected** | Manage categories (`?tab=archived`), nested under expenses because categories exist to sort them | `app/expenses/categories/page.tsx` |
 | `/app/settings` | **Protected** | Profile, preferences, security, danger zone | `app/settings/page.tsx` |
 
 **Everything under `/app` requires a signed-in user** (§3). A new route anywhere under `src/app/app/` is protected automatically. Everything outside it is public and must be listed in this table.
@@ -65,12 +65,12 @@ src/
         _components/                     expenses-section.tsx (server), expenses-view.tsx, expense-table.tsx,
                                          expense-card-list.tsx, expense-form.tsx, expense-form-dialog.tsx,
                                          delete-expense-dialog.tsx, expense-pagination.tsx
-
-      categories/
-        page.tsx
-        loading.tsx
-        actions.ts
-        _components/
+        categories/
+          page.tsx                       /app/expenses/categories
+          loading.tsx                    List Skeleton
+          actions.ts                     createCategory, renameCategory, archiveCategory, restoreCategory, deleteCategory
+          _components/                   categories-section.tsx (server), categories-view.tsx, category-list.tsx,
+                                         category-name-dialog.tsx, delete-category-dialog.tsx, categories-skeleton.tsx
 
       settings/
         page.tsx
@@ -169,7 +169,7 @@ Filters, sorting, pagination, tabs, and the selected month are part of the URL, 
 | | `category` | category id, repeatable (`?category=a&category=b`) | all |
 | | `sort` | `date-desc` \| `date-asc` \| `amount-desc` \| `amount-asc` | `date-desc` |
 | | `cursor` | opaque pagination cursor | first page |
-| `/app/categories` | `tab` | `active` \| `archived` | `active` |
+| `/app/expenses/categories` | `tab` | `active` \| `archived` | `active` |
 | `/sign-in` | `callbackUrl` | relative path starting `/app` (auth.md §6.2) | `/app` |
 
 Rules:
@@ -208,7 +208,7 @@ Other small dialogs are local component state too: discard confirmations (`Alert
 | `app/layout.tsx` (root) | Whole site | `<html lang>`, `<body className="bg-background text-foreground font-sans">`, providers (UI.md §2.4), and `metadata` with `title: { template: "%s · Expense Tracker", default: "Expense Tracker" }` |
 | `(auth)/layout.tsx` | Sign-in, sign-up | Centered card layout, no app shell |
 | `app/app/layout.tsx` | All protected pages | Header, nav, account menu, mobile `Drawer`, skip link, `<main id="main">`. **Not an auth check** (auth.md §4.4): layouts don't re-render on client navigation. |
-| `loading.tsx` | Per section (`app/`, `expenses/`, `categories/`, `settings/`) | A HeroUI `Skeleton` that matches the page layout (UI.md §7.2). Pages add finer `<Suspense>` boundaries per data region (best-practices.md §1.6). |
+| `loading.tsx` | Per section (`app/`, `expenses/`, `expenses/categories/`, `settings/`) | A HeroUI `Skeleton` that matches the page layout (UI.md §7.2). Pages add finer `<Suspense>` boundaries per data region (best-practices.md §1.6). |
 | `error.tsx` | `app/app/` | `"use client"`. `Card` + `Alert` + **Try again** (`retry()`, the Next 16.5 prop). Never shows error details from the server (errors-and-validation.md §6). |
 | `not-found.tsx` | Root and `app/app/` | Root: link to `/`. Protected: rendered inside the shell, with a link back to Overview. Triggered by `notFound()` for missing or foreign records. |
 | `global-error.tsx` | Root | Minimal fallback, including its own `<html>`/`<body>`. |
@@ -233,7 +233,7 @@ Protected pages read cookies, so with Cache Components they render at request ti
 
 - **Links:** `next/link` for every internal link. For links styled as buttons, use `buttonVariants()` on `next/link` (UI.md §3.3). HeroUI collection items (`Dropdown.Item`, `Breadcrumbs.Item`) use `href`, routed client-side through React Aria's `RouterProvider` (UI.md §2.4). Never use a plain `<a href>` for internal routes.
 - **Typed routes:** turn on `typedRoutes: true` in `next.config.ts` (stable in Next 16) so `href`s are checked against real routes at build time. This is a config change, so it needs an approved plan per AI-workflow.md.
-- **Active state:** compare `usePathname()` with the nav item's prefix (`/app/expenses` is active for any `/app/expenses/…` route). Set `aria-current="page"` (UI.md §3.2).
+- **Active state:** compare `usePathname()` with the nav items' prefixes; the **longest** matching prefix wins, so `/app/expenses/categories` marks *Categories* and not *Expenses*, while other `/app/expenses/…` routes mark *Expenses*. Set `aria-current="page"` (UI.md §3.2).
 - **Server redirects:** `redirect()` in Server Components and Server Actions after a mutation that changes location (sign-up → `/app`). Use `notFound()` for missing or foreign records. Never redirect to a URL built from user input without the `callbackUrl` checks in auth.md §6.2.
 - **Client navigation:** `useRouter()` only for what a link can't do: changing pages or filters (`router.push` / `router.replace`), and after client-side `signIn` / `signOut`.
 - **Prefetching:** Partial Prefetching is on, so `<Link>` prefetches the static shell by default. Add `prefetch={true}` only where the wait is worth one server call per link (e.g. the **Edit** link on the focused row), per the Next prefetching guide. Don't add it to every row of a list.

@@ -57,7 +57,7 @@ Client: shows FieldError + Alert on failure, toast.success on success (UI.md)
 
 ```
 src/app/app/expenses/actions.ts      createExpense, updateExpense, deleteExpense
-src/app/app/categories/actions.ts    createCategory, renameCategory, archiveCategory, …
+src/app/app/expenses/categories/actions.ts    createCategory, renameCategory, archiveCategory, …
 src/app/app/settings/actions.ts      changePasswordAction, signOutEverywhereAction, deleteAccountAction
 src/app/(auth)/sign-up/actions.ts    signUp
 ```

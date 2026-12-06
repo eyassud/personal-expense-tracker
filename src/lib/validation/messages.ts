@@ -32,6 +32,10 @@ export const messages = {
     required: "Choose a category.",
     unavailable: "Choose one of your active categories.",
   },
+  categoryName: {
+    required: "Enter a category name.",
+    tooLong: "Keep the name under 50 characters.",
+  },
   description: {
     required: "Enter a description.",
     tooLong: "Keep the description under 200 characters.",
@@ -46,6 +50,15 @@ export const messages = {
     network: "We couldn't reach the server. Check your connection and try again.",
   },
 } as const;
+
+export function categoryNameTaken(name: string): string {
+  return `You already have a category called “${name}”.`;
+}
+
+export function categoryInUse(count: number): string {
+  const expenses = count === 1 ? "1 expense" : `${count} expenses`;
+  return `Used by ${expenses}. Archive it instead.`;
+}
 
 export function fieldsNeedAttention(count: number): string {
   return count === 1 ? "1 field needs attention." : `${count} fields need attention.`;
