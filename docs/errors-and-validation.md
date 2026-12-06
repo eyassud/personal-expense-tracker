@@ -36,7 +36,7 @@ src/lib/validation/
   results.ts           ActionResult type, validationFailed(), AppError, error codes
   messages.ts          User-facing message text for shared rules
   expense.ts           createExpenseSchema, updateExpenseSchema, expenseFiltersSchema (search params)
-  category.ts          categoryNameSchema, categoryInputSchema
+  category.ts          categoryName, createCategorySchema, renameCategorySchema, categoryIdSchema, categoriesSearchSchema
   account.ts           signUpSchema, signInSchema, changePasswordSchema, deleteAccountSchema, settingsSchema
 src/lib/env.ts         Environment variable schemas (server-only), validated on first use
 ```

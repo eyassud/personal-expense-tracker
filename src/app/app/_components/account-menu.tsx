@@ -35,11 +35,15 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
           aria-label="Account"
           onAction={(key) => {
             if (key === "settings") router.push("/app/settings");
+            if (key === "categories") router.push("/app/expenses/categories");
             if (key === "sign-out") void signOut({ callbackUrl: "/sign-in" });
           }}
         >
           <Dropdown.Item id="settings" textValue="Settings">
             <Label>Settings</Label>
+          </Dropdown.Item>
+          <Dropdown.Item id="categories" textValue="Categories">
+            <Label>Categories</Label>
           </Dropdown.Item>
           <Dropdown.Item id="sign-out" textValue="Sign out" variant="danger">
             <Label>Sign out</Label>
