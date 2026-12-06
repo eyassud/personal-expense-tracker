@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import { messages } from "./messages";
-import { currentPassword, email, newPassword, objectId, personName, timezone } from "./primitives";
+import {
+  currentPassword,
+  dateOnly,
+  email,
+  MAX_AMOUNT_CENTS,
+  money,
+  newPassword,
+  objectId,
+  optionalText,
+  personName,
+  timezone,
+} from "./primitives";
+
+function errors(result: { success: boolean; error?: { issues: { message: string }[] } }) {
+  return result.error?.issues.map((issue) => issue.message) ?? [];
+}
 
 function firstError(result: { success: boolean; error?: { issues: { message: string }[] } }) {
   return result.error?.issues[0]?.message;
@@ -126,5 +141,113 @@ describe("timezone", () => {
 
   it("rejects values over 100 characters", () => {
     expect(timezone.safeParse("a".repeat(101)).success).toBe(false);
+  });
+});
+
+describe("money", () => {
+  it.each([
+    ["12", 1200],
+    ["12.3", 1230],
+    ["12.34", 1234],
+    ["0.01", 1],
+    ["007.50", 750],
+  ])("turns %j into %d cents", (value, cents) => {
+    expect(money.parse(value)).toBe(cents);
+  });
+
+  it("trims surrounding whitespace", () => {
+    expect(money.parse(" 12.34 ")).toBe(1234);
+  });
+
+  it("accepts the maximum amount", () => {
+    expect(money.parse("1000000000.00")).toBe(MAX_AMOUNT_CENTS);
+    expect(MAX_AMOUNT_CENTS).toBe(100_000_000_000);
+  });
+
+  it.each([
+    ["0.29", 29],
+    ["1.15", 115],
+    ["19.99", 1999],
+    ["4.35", 435],
+  ])("parses %j exactly, without floating-point drift", (value, cents) => {
+    const result = money.parse(value);
+    expect(result).toBe(cents);
+    expect(Number.isInteger(result)).toBe(true);
+  });
+
+  it.each(["", "   ", undefined, null])("asks only for an amount when given %j", (value) => {
+    expect(errors(money.safeParse(value))).toEqual([messages.amount.required]);
+  });
+
+  it.each(["abc", "12.345", "12.", ".5", "-1", "1e3", "1,000", "12345678901"])(
+    "rejects %j with only the format message",
+    (value) => {
+      expect(errors(money.safeParse(value))).toEqual([messages.amount.invalid]);
+    },
+  );
+
+  it.each(["0", "0.00", "0.0"])("rejects %j as too small", (value) => {
+    expect(errors(money.safeParse(value))).toEqual([messages.amount.tooSmall]);
+  });
+
+  it.each(["1000000000.01", "9999999999.99"])("rejects %j as too large", (value) => {
+    expect(errors(money.safeParse(value))).toEqual([messages.amount.tooLarge]);
+  });
+
+  it("rejects a number: amounts travel as decimal strings", () => {
+    expect(money.safeParse(12).success).toBe(false);
+  });
+});
+
+describe("dateOnly", () => {
+  it("keeps a valid calendar day as the same string", () => {
+    expect(dateOnly.parse("2026-12-06")).toBe("2026-12-06");
+  });
+
+  it("trims surrounding whitespace", () => {
+    expect(dateOnly.parse(" 2026-12-06 ")).toBe("2026-12-06");
+  });
+
+  it("accepts a leap day in a leap year", () => {
+    expect(dateOnly.parse("2024-02-29")).toBe("2024-02-29");
+  });
+
+  it.each(["", "   ", undefined])("asks only for a date when given %j", (value) => {
+    expect(errors(dateOnly.safeParse(value))).toEqual([messages.date.required]);
+  });
+
+  it.each(["2026-1-5", "06/12/2026", "2026-12-06T00:00", "20261206"])(
+    "rejects the format %j with a single message",
+    (value) => {
+      expect(errors(dateOnly.safeParse(value))).toEqual([messages.date.invalid]);
+    },
+  );
+
+  it.each(["2023-02-29", "2026-04-31", "2026-13-01", "2026-00-10", "2026-12-00", "0099-01-01"])(
+    "rejects the impossible day %j",
+    (value) => {
+      expect(errors(dateOnly.safeParse(value))).toEqual([messages.date.invalid]);
+    },
+  );
+});
+
+describe("optionalText", () => {
+  const notes = optionalText(5, "Too long.");
+
+  it.each([undefined, "", "   "])("turns %j into undefined", (value) => {
+    expect(notes.parse(value)).toBeUndefined();
+  });
+
+  it("trims the text", () => {
+    expect(notes.parse(" ab ")).toBe("ab");
+  });
+
+  it("accepts exactly the maximum length, measured after trimming", () => {
+    expect(notes.parse("abcde")).toBe("abcde");
+    expect(notes.parse("  abcde  ")).toBe("abcde");
+  });
+
+  it("rejects one character over the maximum with the given message", () => {
+    expect(errors(notes.safeParse("abcdef"))).toEqual(["Too long."]);
   });
 });

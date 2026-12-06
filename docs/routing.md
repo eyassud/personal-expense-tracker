@@ -17,9 +17,7 @@ How URLs, folders, and navigation work in this app. Routing uses the **Next.js 1
 | `/sign-up` | Public | Create account | `(auth)/sign-up/page.tsx` |
 | `/api/auth/*` | Public | NextAuth endpoints | `api/auth/[...nextauth]/route.ts` |
 | `/app` | **Protected** | Overview (dashboard) | `app/page.tsx` |
-| `/app/expenses` | **Protected** | Expense list: search, filter, sort, paginate | `app/expenses/page.tsx` |
-| `/app/expenses/new` | **Protected** | Add an expense | `app/expenses/new/page.tsx` (+ modal, §5) |
-| `/app/expenses/[expenseId]/edit` | **Protected** | Edit an expense | `app/expenses/[expenseId]/edit/page.tsx` (+ modal, §5) |
+| `/app/expenses` | **Protected** | Expense list (paginated), with add / edit / delete dialogs (§5) | `app/expenses/page.tsx` |
 | `/app/categories` | **Protected** | Manage categories (`?tab=archived`) | `app/categories/page.tsx` |
 | `/app/settings` | **Protected** | Profile, preferences, security, danger zone | `app/settings/page.tsx` |
 
@@ -53,28 +51,20 @@ src/
       auth/[...nextauth]/route.ts        NextAuth handler (the only catch-all route)
 
     app/                                 URL prefix /app: protected area
-      layout.tsx                         App shell: header, nav, Drawer; renders {children} and {modal}
+      layout.tsx                         App shell: header, nav, Drawer; renders {children}
       loading.tsx                        Shell-level Skeleton fallback
       error.tsx                          Error boundary for the protected area (UI.md §7.3)
       not-found.tsx                      404 inside the shell ("Back to Overview")
       page.tsx                           /app (Overview)
       _components/                       Shell-only components (header, nav, account menu, sign-out button)
 
-      @modal/                            Parallel route slot for URL-addressable overlays (§5)
-        default.tsx                      → null (no modal open)
-        (.)expenses/new/page.tsx         Intercepts /app/expenses/new → Modal/Sheet
-        (.)expenses/[expenseId]/edit/page.tsx
-
       expenses/
         page.tsx                         /app/expenses
         loading.tsx                      List Skeleton
         actions.ts                       createExpense, updateExpense, deleteExpense
-        _components/                     expense-table.tsx, expense-card-list.tsx, expense-filters.tsx, expense-form.tsx
-        new/
-          page.tsx                       Full-page form (direct visit / refresh)
-        [expenseId]/
-          edit/
-            page.tsx                     Full-page form (direct visit / refresh)
+        _components/                     expenses-section.tsx (server), expenses-view.tsx, expense-table.tsx,
+                                         expense-card-list.tsx, expense-form.tsx, expense-form-dialog.tsx,
+                                         delete-expense-dialog.tsx, expense-pagination.tsx
 
       categories/
         page.tsx
@@ -144,7 +134,7 @@ Rules:
 
 - **Lowercase kebab-case** for every segment: `/app/expenses`, not `/app/Expenses` or `/app/expense_list`.
 - **Plural nouns for resource collections:** `expenses`, `categories`. **Feature names** for non-resource areas: `settings`, `sign-in`, `sign-up`.
-- **Nest by ownership:** a resource's routes live under its collection: `/app/expenses/new`, `/app/expenses/[expenseId]/edit`.
+- **Nest by ownership:** a resource's routes live under its collection: `/app/expenses/[expenseId]`, not `/app/expense-details/[expenseId]`.
 - **Only two action segments are allowed:** `new` (create form) and `edit` (edit form), always last. Other actions (delete, archive, restore) are Server Actions, not URLs.
 - **No routes without a page.** Don't create `/app/expenses/[expenseId]` until there's a detail view to show there.
 - **No verbs, ids, or state in folder names** beyond the above. Use search params for view state (§4.3).
@@ -155,7 +145,8 @@ Rules:
 - Type pages with the generated helper. The route literal leaves out route groups:
 
   ```tsx
-  export default async function EditExpensePage(props: PageProps<"/app/expenses/[expenseId]/edit">) {
+  // Example for a future detail route; add / edit expense are dialogs, not routes (§5).
+  export default async function ExpensePage(props: PageProps<"/app/expenses/[expenseId]">) {
     const { expenseId } = await props.params;
     const expense = await getExpense(expenseId);   // DAL: requireUser() + { _id, userId }
     if (!expense) notFound();                       // invalid id, deleted, or not yours → same 404
@@ -196,18 +187,17 @@ Rules:
 
 ---
 
-## 5. Overlays as routes (add / edit expense)
+## 5. Add / edit / delete expense: dialogs, not routes
 
-The add and edit expense forms open as a `Modal` (≥ md) or a bottom `Sheet` (< md) (UI.md §4.4). They are also **real URLs**, using Next's **parallel routes + intercepting routes**:
+Adding, editing and deleting an expense happen in **pop-up dialogs on `/app/expenses`**, held as local component state in `ExpensesView`. They are **not** URLs: there is no `/app/expenses/new`, no `/app/expenses/[expenseId]/edit`, and no `@modal` parallel route. (This replaced an earlier design with intercepting routes, by the developer's decision.)
 
-- **Soft navigation from inside the app** (clicking *Add expense* in the header, or *Edit* on a row) is intercepted by `app/@modal/(.)expenses/new` or `app/@modal/(.)expenses/[expenseId]/edit`. The form opens over the current page, which stays rendered behind it.
-- **Hard navigation** (refresh, pasted link, new tab) renders the full-page route `app/expenses/new/page.tsx` or `app/expenses/[expenseId]/edit/page.tsx`. Both versions render the same `ExpenseForm` component. Only the container differs.
-- `app/@modal/default.tsx` returns `null`, so no modal shows on other routes and refreshes don't break.
-- `app/layout.tsx` receives `{ children, modal }` (typed with `LayoutProps<"/app">`) and renders `{modal}` after `{children}`.
-- **Closing** (Cancel, the close button, Esc, backdrop) calls `router.back()`. A successful save calls `router.back()` and then refreshes the underlying list (revalidation from the Server Action). On the full-page version, closing navigates to `/app/expenses`.
-- `(.)` matches segments, not folders. `@modal` isn't a segment, so `@modal/(.)expenses/new` intercepts `/app/expenses/new` from anywhere under `/app`.
+- **Containers:** the add / edit form opens as a `Modal` (≥ md) or a bottom `Sheet` (< md) (UI.md §4.4). Delete is an `AlertDialog` (UI.md §4.5).
+- **Opening:** *Add expense* on the page, *Edit* / *Delete* in a row's actions menu, or tapping a card on mobile. Each opening starts with fresh form state.
+- **Closing:** Cancel, the close button, Esc or the backdrop just close the dialog (asking "Discard changes?" when the form is dirty). Nothing touches history, so Back leaves the page as usual.
+- **After a save or delete:** the Server Action calls `refresh()`, so the list behind the dialog re-renders with server data in the same response (data-mutations.md §7). The dialog closes and a toast confirms.
+- **Trade-offs accepted:** a dialog can't be linked to, bookmarked or restored on refresh, and the header's global *Add expense* button (UI.md §3.1) isn't built, since it would need a dialog reachable from every page. Revisit both through a plan if they're needed.
 
-Small dialogs that don't need a shareable URL stay as **local component state**, not routes: delete/discard confirmations (`AlertDialog`), category create/rename, and settings confirmations.
+Other small dialogs are local component state too: discard confirmations (`AlertDialog`), category create/rename, and settings confirmations.
 
 ---
 
@@ -243,9 +233,9 @@ Protected pages read cookies, so with Cache Components they render at request ti
 
 - **Links:** `next/link` for every internal link. For links styled as buttons, use `buttonVariants()` on `next/link` (UI.md §3.3). HeroUI collection items (`Dropdown.Item`, `Breadcrumbs.Item`) use `href`, routed client-side through React Aria's `RouterProvider` (UI.md §2.4). Never use a plain `<a href>` for internal routes.
 - **Typed routes:** turn on `typedRoutes: true` in `next.config.ts` (stable in Next 16) so `href`s are checked against real routes at build time. This is a config change, so it needs an approved plan per AI-workflow.md.
-- **Active state:** compare `usePathname()` with the nav item's prefix (`/app/expenses` is active for `/app/expenses/new`). Set `aria-current="page"` (UI.md §3.2).
+- **Active state:** compare `usePathname()` with the nav item's prefix (`/app/expenses` is active for any `/app/expenses/…` route). Set `aria-current="page"` (UI.md §3.2).
 - **Server redirects:** `redirect()` in Server Components and Server Actions after a mutation that changes location (sign-up → `/app`). Use `notFound()` for missing or foreign records. Never redirect to a URL built from user input without the `callbackUrl` checks in auth.md §6.2.
-- **Client navigation:** `useRouter()` only for what a link can't do: closing an overlay (`router.back()`), updating filters (`router.replace`), and after client-side `signIn` / `signOut`.
+- **Client navigation:** `useRouter()` only for what a link can't do: changing pages or filters (`router.push` / `router.replace`), and after client-side `signIn` / `signOut`.
 - **Prefetching:** Partial Prefetching is on, so `<Link>` prefetches the static shell by default. Add `prefetch={true}` only where the wait is worth one server call per link (e.g. the **Edit** link on the focused row), per the Next prefetching guide. Don't add it to every row of a list.
 - **Sign-out** goes to `/sign-in`. A password change goes to `/sign-in?reason=password-changed` (auth.md §6.4).
 

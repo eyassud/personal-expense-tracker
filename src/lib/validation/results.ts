@@ -37,7 +37,10 @@ export type AppErrorCode =
   | "WRONG_PASSWORD"
   | "CONFIRMATION_MISMATCH"
   | "PASSWORD_UNCHANGED"
-  | "RATE_LIMITED";
+  | "RATE_LIMITED"
+  | "EXPENSE_NOT_FOUND"
+  | "CATEGORY_UNAVAILABLE"
+  | "DATE_IN_FUTURE";
 
 /**
  * An expected domain failure with a message that is safe to show. Thrown from

@@ -206,7 +206,7 @@ Apply these in hot paths (rendering expense lists, building summaries, scripts t
 | Source rule | Decision here | Reason |
 |---|---|---|
 | §6.1 Animate the SVG wrapper | **Not adopted** | Animation comes from HeroUI components only. No custom animation or CSS (UI.md §1.1). |
-| §6.2 CSS `content-visibility` for long lists | **Replaced** by pagination / "Load more" (UI.md §4.3) | Needs custom CSS, which UI.md forbids. Lists are capped at 25 rows per page, so off-screen rendering cost stays small. |
+| §6.2 CSS `content-visibility` for long lists | **Replaced** by pagination (UI.md §4.3) | Needs custom CSS, which UI.md forbids. Lists are capped at 25 rows per page, so off-screen rendering cost stays small. |
 | §6.4 Optimize SVG precision | **Not applicable** | No hand-made SVGs. Icons come from `@gravity-ui/icons`. |
 | §6.5 Hand-written theme script | **Handled by `next-themes`** | Same technique, maintained by the library. |
 | §3.4 In-process LRU cache | **Replaced** by `"use cache"` | Cache Components provides keyed, taggable, invalidatable caching. A hand-rolled LRU holding user data risks leaks across requests (§3.3). |
