@@ -14,6 +14,18 @@ type Props = {
   currentMonth: string;
 };
 
+/**
+ * The month label inside the ButtonGroup. A component, not a bare <div>, so
+ * ButtonGroup's internal child prop (`__button_group_child`) isn't written to the DOM.
+ */
+function MonthLabel({ month }: { month: string }) {
+  return (
+    <div className="flex min-w-36 items-center justify-center px-3" aria-live="polite">
+      <Typography.Paragraph weight="medium">{formatMonth(month, "full")}</Typography.Paragraph>
+    </div>
+  );
+}
+
 /** Previous / next month on the Overview (docs/UI.md §4.2). The month lives in the URL. */
 export function DashboardMonthSwitcher({ month, currentMonth }: Props) {
   const router = useRouter();
@@ -39,9 +51,7 @@ export function DashboardMonthSwitcher({ month, currentMonth }: Props) {
       >
         <ChevronLeft aria-hidden />
       </Button>
-      <div className="flex min-w-36 items-center justify-center px-3" aria-live="polite">
-        <Typography.Paragraph weight="medium">{formatMonth(month, "full")}</Typography.Paragraph>
-      </div>
+      <MonthLabel month={month} />
       <Button
         isIconOnly
         variant="secondary"

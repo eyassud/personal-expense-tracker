@@ -5,12 +5,29 @@ import {
   formatDayHeading,
   formatExpenseDate,
   formatMoney,
+  formatMoneyCompact,
   todayInTimeZone,
 } from "./format";
 import { MAX_AMOUNT_CENTS, money } from "./validation/primitives";
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("formatMoneyCompact", () => {
+  it("abbreviates thousands and millions", () => {
+    expect(formatMoneyCompact(123_456, "USD")).toBe("$1.2K");
+    expect(formatMoneyCompact(250_000_000, "USD")).toBe("$2.5M");
+  });
+
+  it("keeps small amounts short", () => {
+    expect(formatMoneyCompact(0, "USD")).toBe("$0");
+    expect(formatMoneyCompact(5_000, "USD")).toBe("$50");
+  });
+
+  it("uses the currency's own symbol", () => {
+    expect(formatMoneyCompact(123_456, "EUR")).toBe("€1.2K");
+  });
 });
 
 describe("formatMoney", () => {

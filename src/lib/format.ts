@@ -10,6 +10,24 @@ export function formatMoney(cents: number, currency: string): string {
   return new Intl.NumberFormat(LOCALE, { style: "currency", currency }).format(cents / 100);
 }
 
+// One formatter per currency; currencies are a small, fixed set (docs/best-practices.md §7.4).
+const compactFormatters = new Map<string, Intl.NumberFormat>();
+
+/** 123456 → "$1.2K": short amounts for chart axes. Use formatMoney for exact values. */
+export function formatMoneyCompact(cents: number, currency: string): string {
+  let formatter = compactFormatters.get(currency);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(LOCALE, {
+      style: "currency",
+      currency,
+      notation: "compact",
+      maximumFractionDigits: 1,
+    });
+    compactFormatters.set(currency, formatter);
+  }
+  return formatter.format(cents / 100);
+}
+
 /** 1234 → "12.34": the decimal string the expense schemas accept. */
 export function centsToDecimalString(cents: number): string {
   const whole = Math.floor(cents / 100);

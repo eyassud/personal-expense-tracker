@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/data/auth";
 
 import { AccountMenu } from "./account-menu";
 import { NavLinks } from "./nav-links";
+import { ThemeSwitch } from "./theme-switch";
 
 async function CurrentAccountMenu() {
   const user = await getCurrentUser();
@@ -25,9 +26,14 @@ export function AppHeader() {
             <NavLinks />
           </nav>
         </div>
-        <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
-          <CurrentAccountMenu />
-        </Suspense>
+        <div className="flex items-center gap-2">
+          <Suspense fallback={<Skeleton className="h-6 w-10 rounded-full" />}>
+            <ThemeSwitch />
+          </Suspense>
+          <Suspense fallback={<Skeleton className="size-8 rounded-full" />}>
+            <CurrentAccountMenu />
+          </Suspense>
+        </div>
       </header>
       <Separator />
     </>

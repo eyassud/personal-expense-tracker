@@ -31,7 +31,21 @@ export type DashboardDTO = {
   previousTotal: number;
   /** Categories with spending in the month, highest total first. */
   byCategory: CategoryTotalDTO[];
+  /** Categories with spending in the month before, highest total first. */
+  previousByCategory: CategoryTotalDTO[];
+  /** The TREND_MONTHS months ending at `month`, oldest first; 0 when a month has no summary. */
+  trend: MonthTotalDTO[];
 };
+
+export type MonthTotalDTO = {
+  /** "YYYY-MM". */
+  month: string;
+  /** Whole cents. */
+  total: number;
+};
+
+/** How many months the spending trend covers, ending at the selected month. */
+export const TREND_MONTHS = 12;
 
 type CategoryTotals = Map<string, { total: number; count: number }> | Record<string, { total: number; count: number }>;
 
@@ -44,7 +58,10 @@ function toCategoryTotals(byCategory: CategoryTotals | undefined): CategoryTotal
     .sort((a, b) => b.total - a.total);
 }
 
-/** The current user's summary for `month` ("YYYY-MM") and the month before. */
+/**
+ * The current user's summary for `month` ("YYYY-MM"), the month before, and
+ * the totals of the TREND_MONTHS months ending at `month` (one query).
+ */
 export const getDashboard = cache(async (month: string): Promise<DashboardDTO> => {
   const { userId } = await requireUser();
   const empty: DashboardDTO = {
@@ -53,26 +70,34 @@ export const getDashboard = cache(async (month: string): Promise<DashboardDTO> =
     expenseCount: 0,
     previousTotal: 0,
     byCategory: [],
+    previousByCategory: [],
+    trend: [],
   };
   if (!monthKey.safeParse(month).success) return empty;
 
   const previousMonth = shiftMonth(month, -1);
+  const trendMonths = Array.from({ length: TREND_MONTHS }, (_, i) =>
+    shiftMonth(month, i - (TREND_MONTHS - 1)),
+  );
   await connectDB();
   const [summaries, anyExpense] = await Promise.all([
     MonthlySummaryModel.find(
-      { userId, month: { $in: [month, previousMonth] } },
+      { userId, month: { $in: trendMonths } },
       { month: 1, totalAmount: 1, expenseCount: 1, byCategory: 1 },
     ).lean(),
     ExpenseModel.exists({ userId }),
   ]);
 
-  const current = summaries.find((s) => s.month === month);
-  const previous = summaries.find((s) => s.month === previousMonth);
+  const byMonth = new Map(summaries.map((s) => [s.month, s]));
+  const current = byMonth.get(month);
+  const previous = byMonth.get(previousMonth);
   return {
     hasExpenses: anyExpense !== null,
     totalAmount: current?.totalAmount ?? 0,
     expenseCount: current?.expenseCount ?? 0,
     previousTotal: previous?.totalAmount ?? 0,
     byCategory: toCategoryTotals(current?.byCategory as CategoryTotals | undefined),
+    previousByCategory: toCategoryTotals(previous?.byCategory as CategoryTotals | undefined),
+    trend: trendMonths.map((key) => ({ month: key, total: byMonth.get(key)?.totalAmount ?? 0 })),
   };
 });

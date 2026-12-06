@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/data/auth";
 import { ChangePasswordForm } from "./_components/change-password-form";
 import { DeleteAccountDialog } from "./_components/delete-account-dialog";
 import { SignOutEverywhere } from "./_components/sign-out-everywhere";
+import { ThemePicker } from "./_components/theme-picker";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -34,6 +35,18 @@ export default function SettingsPage() {
         <Suspense fallback={<Skeleton className="mx-4 mb-4 h-12 rounded-lg" />}>
           <AccountDetails />
         </Suspense>
+      </Card>
+
+      <Card>
+        <Card.Header>
+          <Card.Title>Preferences</Card.Title>
+          <Card.Description>Theme applies right away on this device.</Card.Description>
+        </Card.Header>
+        <Card.Content>
+          <Suspense fallback={<Skeleton className="h-10 w-72 max-w-full rounded-lg" />}>
+            <ThemePicker />
+          </Suspense>
+        </Card.Content>
       </Card>
 
       <Card>

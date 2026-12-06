@@ -12,7 +12,7 @@ This is the user interface spec for the personal expense tracker. The whole UI i
 
 | Allowed | Not allowed |
 |---|---|
-| HeroUI components and their compound parts, with their documented props (`variant`, `size`, `color`, `status`, `placement`, …) | Hand-built widgets: custom buttons, cards, dropdowns, modals, toggles, badges, charts, etc. |
+| HeroUI components and their compound parts, with their documented props (`variant`, `size`, `color`, `status`, `placement`, …) | Hand-built widgets: custom buttons, cards, dropdowns, modals, toggles, badges, charts, etc. (charts use `react-chartjs-2`, see §1.3) |
 | Semantic HTML landmarks for structure only: `<header>`, `<nav>`, `<main>`, `<section>`, `<footer>`, `<ul>/<li>` for nav lists | `<div onClick>`, `<span role="button">`, or any element that copies a HeroUI control |
 | Tailwind **layout** utilities on `className`: `flex`, `grid`, `gap-*`, `p-*`, `m-*`, `w-*`, `max-w-*`, `min-w-*`, `h-*`, `items-*`, `justify-*`, `col-span-*`, `hidden`, `sm:/md:/lg:` responsive prefixes, `sr-only`, `truncate`, `tabular-nums` | Tailwind **visual** utilities that restyle components: custom colors, `bg-*`, `border-*`, `rounded-*`, `shadow-*`, gradients, arbitrary values such as `bg-[#123]` |
 | HeroUI's semantic token classes on the app shell, as its docs require: `bg-background text-foreground` on `<body>` | Any CSS file, CSS module, `style={{…}}`, `@layer` rule, or override of HeroUI BEM classes or CSS variables |
@@ -20,6 +20,10 @@ This is the user interface spec for the personal expense tracker. The whole UI i
 | Icons from `@gravity-ui/icons` (the icon set HeroUI's own docs use), always `aria-hidden` and next to a text label or `aria-label` | Decorative SVGs, illustrations, emoji used as icons |
 
 If something can't be built from HeroUI components, simplify the design. Don't invent a component.
+
+### 1.3 The one exception: charts
+
+Charts are drawn with Chart.js through `react-chartjs-2`, the only non-HeroUI visual component allowed. A chart always sits inside a HeroUI `Card`, takes its colors only from HeroUI theme tokens read at runtime (no custom palette, no hex values, no `style` prop), and keeps its title, legend, empty, loading and text-alternative parts in HeroUI. The rules are in `docs/charts.md`.
 
 ### 1.2 Design principles
 
@@ -55,7 +59,9 @@ Import order matters: Tailwind first. Delete the starter's `:root` variables, `@
 
 - Use HeroUI's **built-in light and dark themes, unmodified**. No custom palette and no radius overrides.
 - Follow `docs/guides/dark-mode.md`: `next-themes` with `attribute="class"`, `defaultTheme="system"`, `enableSystem`, `disableTransitionOnChange`. Add `suppressHydrationWarning` on `<html>` and `className="bg-background text-foreground font-sans"` on `<body>`.
-- Theme choice is a `ToggleButtonGroup` (Light / System / Dark) on the Settings page, not a mystery icon in the header.
+- Theme choice is a `ToggleButtonGroup` (Light / System / Dark) on the Settings page (§4.7).
+- The header also has a **dark-mode `Switch`** with no visible text: it is named by `aria-label="Dark mode"`, and the `Sun` / `Moon` icon in its thumb shows the state. `Switch.Control` must sit inside `Switch.Content` (the clickable part), as in HeroUI's "Without Label" example. It is on when the page is dark, including dark via System. Flipping it sets an explicit Light or Dark, and the Settings picker then shows that choice. Returning to System is done on Settings.
+- Both controls render only in the browser (`use(browser())` inside `<Suspense>` with a same-size `Skeleton`), because the theme in effect isn't known on the server. Don't use a `mounted` effect (`docs/best-practices.md` §6.5).
 
 ### 2.4 Global providers (`src/app/providers.tsx`, `"use client"`)
 
@@ -87,7 +93,7 @@ HeroUI components are interactive, so the files that render them are client comp
 - **`<header>`**: `flex items-center justify-between gap-4 p-4`, with a `Separator` below it.
   - Left: app name as `Typography.Heading level={1}` on auth pages; on app pages it's a home link (§3.3), not an `h1`.
   - Center, `md` and up: primary nav links (§3.2).
-  - Right: **Add expense** button (`variant="primary"`; icon-only with `aria-label="Add expense"` below `sm`), then the **account menu**: `Dropdown` whose trigger is a `Button variant="ghost" isIconOnly aria-label="Account menu"` wrapping an `Avatar size="sm"` with `Avatar.Fallback` initials. Menu items: *Settings*, *Categories*, `Separator`, *Sign out* (danger).
+  - Right: **Add expense** button (`variant="primary"`; icon-only with `aria-label="Add expense"` below `sm`), then the **dark-mode switch** (`Switch aria-label="Dark mode"` with a `Sun` / `Moon` `Switch.Icon`, no visible text; §2.3), then the **account menu**: `Dropdown` whose trigger is a `Button variant="ghost" isIconOnly aria-label="Account menu"` wrapping an `Avatar size="sm"` with `Avatar.Fallback` initials. Menu items: *Settings*, *Categories*, `Separator`, *Sign out* (danger).
   - Below `md`: a `Button variant="ghost" isIconOnly aria-label="Open navigation"` opens a **`Drawer`** (`placement="left"`) that contains the same nav links in a `<nav aria-label="Primary">` list.
 - **Skip link:** the first focusable element is a `Link` with `className="sr-only focus:not-sr-only"` that points to `#main` ("Skip to content").
 - **`<main id="main">`** holds one `Typography.Heading level={1}` per page.
@@ -148,7 +154,15 @@ The grid is `grid gap-4 md:grid-cols-2 lg:grid-cols-3`:
    - One row per category with spend, sorted descending. Each row is a `Meter` (`value` = share of month total) with `Label` set to the category name and `valueLabel` set to the formatted amount and share, e.g. "$412.50 · 31%", so the amount is announced, not only the percentage.
    - Show the top 6 categories, then a `Disclosure` "Show all categories" for the rest.
    - Data comes from `monthlySummaries.byCategory`, never by summing expenses on the client.
-3. **Recent expenses** (`Card`, `md:col-span-2 lg:col-span-3`)
+3. **Monthly spending** (`Card`, `md:col-span-2 lg:col-span-2`), a chart (`docs/charts.md`)
+   - `Card.Title` "Monthly spending", `Card.Description` "Up to December 2026".
+   - Vertical bars of the 12 months ending at the selected month (6 below `md`), from `monthlySummaries`. The selected month is full `--accent`, earlier months lighter. Tooltips show the full month and exact amount.
+   - A `sr-only` table of all 12 months and amounts. `EmptyState` when all 12 months are 0.
+4. **This month vs last** (`Card`, `md:col-span-2 lg:col-span-1`), a chart (`docs/charts.md`)
+   - `Card.Title` "December vs November", `Card.Description` "Top categories", and a legend of two `Chip`s (selected month `primary`/`accent`, previous month `secondary`).
+   - Horizontal bars per category: the selected month's top 5, then "Other" for the rest of either month. Selected month in `--accent`, previous in `--muted`. Long names are shortened on the axis below `md`; the tooltip shows the full name.
+   - A `sr-only` table (category, both months). `EmptyState` when the selected month has no spending.
+5. **Recent expenses** (`Card`, `md:col-span-2 lg:col-span-3`)
    - The last 5 expenses **of the selected month** in a compact, read-only table (Date, Description, Category, Amount; no actions), no pagination. An `EmptyState` when the month has none.
    - `Card.Footer`: a "View all expenses" link to `/app/expenses`.
 
@@ -275,7 +289,7 @@ Rules:
 
 ### 7.2 Loading
 
-- Every `<Suspense>` fallback copies the final layout with `Skeleton` (`Skeleton` blocks sized with layout utilities) so nothing jumps when data arrives: the summary card, 6 meter rows, and 5 table rows.
+- Every `<Suspense>` fallback copies the final layout with `Skeleton` (`Skeleton` blocks sized with layout utilities) so nothing jumps when data arrives: the summary card, 6 meter rows, two chart cards (`ChartSkeleton`, the same height as the charts), and 5 table rows.
 - Show a `Spinner` only for actions under one second. Use `ProgressBar` with `isIndeterminate` for longer jobs (e.g. account deletion).
 
 ### 7.3 Empty and error
@@ -320,13 +334,13 @@ HeroUI handles ARIA roles, keyboard interaction, focus trapping in overlays, and
 | Feedback | `toast` / `Toast.Provider`, `Alert`, `Spinner`, `Skeleton`, `ProgressBar` |
 | Layout helpers | `Tabs`, `Disclosure`, `Accordion`, `Toolbar`, `ScrollShadow` |
 
-Not in HeroUI, and deliberately left out: charts (category share uses `Meter`, trends use the month switcher), a navbar component (built from landmarks, `Link`, `Dropdown`, and `Drawer`), and data grids beyond `Table`.
+Not in HeroUI: charts, which use `react-chartjs-2` under the rules in `docs/charts.md` (category share still uses `Meter`; charts are for trends and comparisons). Deliberately left out: a navbar component (built from landmarks, `Link`, `Dropdown`, and `Drawer`), and data grids beyond `Table`.
 
 ---
 
 ## 10. Definition of done for any UI change
 
-1. Uses only components from §9 and only the utilities allowed in §1.1. No new CSS, no `style` prop.
+1. Uses only components from §9 (plus `react-chartjs-2` charts per §1.3) and only the utilities allowed in §1.1. No new CSS, no `style` prop. Charts also pass the `docs/charts.md` §11 checklist.
 2. Works at 320, 768, and 1280 px, in light and dark mode.
 3. Has loading (`Skeleton`), empty (`EmptyState`), and error states.
 4. Passes the §8 checklist, including a keyboard-only run.
