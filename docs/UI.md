@@ -142,17 +142,17 @@ The grid is `grid gap-4 md:grid-cols-2 lg:grid-cols-3`:
 
 1. **Total this month** (`Card`, `lg:col-span-1`)
    - `Card.Description` "Spent in December", then the amount as a `Typography.Heading level={2}` with `tabular-nums`, formatted by `Intl.NumberFormat(locale, { style: "currency", currency: user.currency })` from cents.
-   - Below: a `Chip size="sm"` showing the change vs last month, e.g. "▲ 12% vs Nov". Use `color="danger"` when spending went up and `color="success"` when it went down. The arrow and words carry the meaning too, so color is never the only signal.
+   - Below: a `Chip size="sm"` showing the change vs last month, e.g. "▲ 12% vs Nov". Use `color="danger"` when spending went up and `color="success"` when it went down. The arrow and words carry the meaning too, so color is never the only signal. Equal totals show "No change vs Nov". The chip is hidden when last month had no spending (a change from zero has no meaningful percentage).
    - `Typography.Paragraph size="sm" color="muted"`: "38 expenses".
 2. **Spending by category** (`Card`, `lg:col-span-2`)
    - One row per category with spend, sorted descending. Each row is a `Meter` (`value` = share of month total) with `Label` set to the category name and `valueLabel` set to the formatted amount and share, e.g. "$412.50 · 31%", so the amount is announced, not only the percentage.
    - Show the top 6 categories, then a `Disclosure` "Show all categories" for the rest.
    - Data comes from `monthlySummaries.byCategory`, never by summing expenses on the client.
 3. **Recent expenses** (`Card`, `md:col-span-2 lg:col-span-3`)
-   - The last 5 expenses in the compact table variant (§4.3), no pagination.
+   - The last 5 expenses **of the selected month** in a compact, read-only table (Date, Description, Category, Amount; no actions), no pagination. An `EmptyState` when the month has none.
    - `Card.Footer`: a "View all expenses" link to `/app/expenses`.
 
-**First-run empty state** (no expenses yet): instead of the grid, one `Card` holding an `EmptyState` with an icon, the heading "No expenses yet", the line "Add your first expense to see where your money goes.", and a primary **Add expense** button.
+**First-run empty state** (no expenses yet): instead of the grid, one `Card` holding an `EmptyState` with an icon, the heading "No expenses yet", the line "Add your first expense to see where your money goes.", and a primary **Add expense** link (styled with `buttonVariants`) to `/app/expenses`, where the add dialog lives (`docs/routing.md` §5).
 
 ### 4.3 Expenses (`/app/expenses`)
 

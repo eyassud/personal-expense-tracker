@@ -56,7 +56,8 @@ src/
       error.tsx                          Error boundary for the protected area (UI.md §7.3)
       not-found.tsx                      404 inside the shell ("Back to Overview")
       page.tsx                           /app (Overview)
-      _components/                       Shell-only components (header, nav, account menu, sign-out button)
+      _components/                       Shell components (header, nav, account menu) and the Overview's
+                                         dashboard-*.tsx (section (server), month switcher, cards, skeleton)
 
       expenses/
         page.tsx                         /app/expenses

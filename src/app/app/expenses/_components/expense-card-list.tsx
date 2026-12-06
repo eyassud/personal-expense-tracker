@@ -6,7 +6,7 @@ import type { CategoryDTO } from "@/lib/data/categories";
 import type { ExpenseDTO } from "@/lib/data/expenses";
 import { formatDayHeading, formatMoney } from "@/lib/format";
 
-import { CategoryChips } from "./category-chips";
+import { CategoryChips } from "@/components/category-chips";
 
 type Props = {
   expenses: ExpenseDTO[];

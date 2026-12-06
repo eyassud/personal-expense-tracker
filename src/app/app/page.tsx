@@ -1,29 +1,26 @@
-import { Card, Skeleton, Typography } from "@heroui/react";
+import { Skeleton, Typography } from "@heroui/react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { getCurrentUser } from "@/lib/data/auth";
+import { DashboardMonthSwitcherSection, DashboardSection } from "./_components/dashboard-section";
+import { DashboardSkeleton } from "./_components/dashboard-skeleton";
 
 export const metadata: Metadata = { title: "Overview" };
 
-async function Greeting() {
-  const user = await getCurrentUser();
-  return <Card.Title>Welcome, {user.name}</Card.Title>;
-}
-
-/** Placeholder until the dashboard feature lands (docs/UI.md §4.2). */
-export default function OverviewPage() {
+/** The month at a glance (docs/UI.md §4.2). */
+export default function OverviewPage({ searchParams }: PageProps<"/app">) {
+  // Doesn't await anything: the heading is part of the static shell.
   return (
     <div className="flex flex-col gap-6">
-      <Typography.Heading level={1}>Overview</Typography.Heading>
-      <Card>
-        <Card.Header>
-          <Suspense fallback={<Skeleton className="h-6 w-48 rounded-lg" />}>
-            <Greeting />
-          </Suspense>
-          <Card.Description>Your spending summary will appear here.</Card.Description>
-        </Card.Header>
-      </Card>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Typography.Heading level={1}>Overview</Typography.Heading>
+        <Suspense fallback={<Skeleton className="h-10 w-60 rounded-lg" />}>
+          <DashboardMonthSwitcherSection searchParams={searchParams} />
+        </Suspense>
+      </div>
+      <Suspense fallback={<DashboardSkeleton />}>
+        <DashboardSection searchParams={searchParams} />
+      </Suspense>
     </div>
   );
 }

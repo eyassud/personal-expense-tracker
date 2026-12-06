@@ -13,7 +13,8 @@ import {
 } from "@/lib/data/monthly-summaries";
 import { connectDB } from "@/lib/db/connect";
 import { CategoryModel, ExpenseModel } from "@/lib/db/models";
-import { todayInTimeZone } from "@/lib/format";
+import { shiftMonth, todayInTimeZone } from "@/lib/format";
+import { monthKey } from "@/lib/validation/dashboard";
 import type {
   CreateExpenseData,
   DeleteExpenseData,
@@ -174,6 +175,25 @@ export async function listExpenses({ cursor }: { cursor?: string }): Promise<Exp
     prevCursor: hasNewer ? encodeCursor("prev", items[0]) : null,
     nextCursor: items.length > 0 ? encodeCursor("next", items[items.length - 1]) : null,
   };
+}
+
+export const RECENT_EXPENSES_LIMIT = 5;
+
+/**
+ * The newest expenses of the current user in `month` ("YYYY-MM"), for the
+ * Overview. Uses the { userId, date, _id } index.
+ */
+export async function listRecentExpenses(month: string): Promise<ExpenseDTO[]> {
+  const { userId } = await requireUser();
+  if (!monthKey.safeParse(month).success) return [];
+  const start = toUtcMidnight(`${month}-01`);
+  const end = toUtcMidnight(`${shiftMonth(month, 1)}-01`);
+  await connectDB();
+  const docs = await ExpenseModel.find({ userId, date: { $gte: start, $lt: end } }, DTO_FIELDS)
+    .sort({ date: -1, _id: -1 })
+    .limit(RECENT_EXPENSES_LIMIT)
+    .lean();
+  return docs.map(toExpenseDTO);
 }
 
 // ---------------------------------------------------------------------------

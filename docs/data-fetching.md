@@ -69,7 +69,7 @@ src/lib/data/
   auth.ts            getCurrentUser()                         (exists)
   expenses.ts        listExpenses(), getExpense()             one file per resource
   categories.ts      listCategories(), getCategory()
-  dashboard.ts       getDashboard(month)
+  dashboard.ts       getDashboard(month)                      (exists: month + previous month summaries, hasExpenses)
   cache-tags.ts      tag names shared by reads and actions (§6.3)
   dto.ts             ExpenseDTO, CategoryDTO, … and their mappers (or next to each resource)
 ```
