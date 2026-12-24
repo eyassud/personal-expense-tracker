@@ -4,9 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
+## Documentation first
+
+Before writing or changing any code, check `docs/` for files relevant to the task, read them in full, and follow them. List the directory each time, since files may be added.
+
+- `docs/ui.md`: any UI work (pages, components, forms, styling, UI text).
+
+If a request or the existing code conflicts with a doc, point out the conflict and ask before deviating. If a change makes a doc out of date, update the doc in the same change.
+
 ## Status
 
-Despite the name, no expense-tracking code exists yet: `app/` is still the unmodified `create-next-app` starter page and layout (including the placeholder `metadata`). There is no database, auth, or API layer, and no established pattern for any of them.
+Despite the name, no expense-tracking code exists yet: the home page and root layout are still the unmodified `create-next-app` starter (including the placeholder `metadata`). `/login` and `/signup` (in `app/(auth)/`) are UI only. The MongoDB connection and models exist, but nothing uses the models yet and there is no auth.
 
 ## Commands
 
@@ -40,6 +48,19 @@ Next.js 16 App Router, React 19, strict TypeScript and Tailwind CSS v4. Routes l
 - `<Link>` prefetches only a per-route App Shell; `prefetch={true}` also resolves params and cached content.
 
 Relevant guides under `node_modules/next/dist/docs/app/`: `getting-started/caching.md`, `guides/migrating-to-cache-components.md`, `guides/preserving-ui-state.md`, `guides/authentication-with-cache-components.md`.
+
+### Database
+
+MongoDB through Mongoose. Copy `.env.example` to `.env.local` to set `MONGODB_URI` (a local MongoDB by default).
+
+- `await connectToDatabase()` from `lib/db/connect.ts` before any database operation. It is server-only and shares one connection; do not call `mongoose.connect` elsewhere.
+- `GET /api/health` pings the database and returns 200 or 503.
+- Models are in `lib/db/models/`. Restart the dev server after changing a schema; compiled models are reused across reloads.
+- `Category` and `Expense` use the `ownedByUser` plugin: every query must filter by `userId` (so no `findById`), and aggregations must start with a `$match` on a `userId` ObjectId. Avoid `bulkWrite` and raw driver calls, which bypass it. Take `userId` from the verified session, never from user input.
+- Before saving an expense, check that its category belongs to the same user.
+- Money is an integer in minor units (`amountMinor`), in the user's single currency. Expense dates are midnight UTC.
+- Dashboard and monthly totals are aggregated from expenses, not stored.
+- Signup should call `createDefaultCategories(userId)` from `lib/db/default-categories.ts`.
 
 ### Styling
 
