@@ -4,11 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
+## Plan first
+
+Follow `docs/ai-workflow.md` for every task. Before writing any code, propose a technical plan, the architecture and the implementation steps, then wait for the user's explicit approval. The original request is not approval.
+
 ## Documentation first
 
 Before writing or changing any code, check `docs/` for files relevant to the task, read them in full, and follow them. List the directory each time, since files may be added.
 
+- `docs/ai-workflow.md`: every task that involves code.
 - `docs/ui.md`: any UI work (pages, components, forms, styling, UI text).
+- `docs/auth.md`: authentication, sessions, new routes, Server Actions or Route Handlers, and anything that reads or writes user data.
 
 If a request or the existing code conflicts with a doc, point out the conflict and ask before deviating. If a change makes a doc out of date, update the doc in the same change.
 

@@ -27,7 +27,7 @@ export default function SignupPage() {
           type="email"
           autoComplete="email"
         />
-        <PasswordField autoComplete="new-password" minLength={8} />
+        <PasswordField autoComplete="new-password" minLength={15} />
       </AuthForm>
     </AuthCard>
   );

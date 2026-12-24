@@ -133,7 +133,7 @@ Each page has one `Typography type="h1"`, then content in `flex flex-col gap-6`.
 Centred `Card`, `max-w-sm`, on an otherwise empty page.
 
 - `Form` with `TextField`, `Label`, `Input` and `FieldError` for name and email.
-- Password uses `InputGroup` with an icon-only `Button` in the suffix, labelled "Show password" / "Hide password". Sign up adds a `Description`: "Use at least 8 characters."
+- Password uses `InputGroup` with an icon-only `Button` in the suffix, labelled "Show password" / "Hide password". Sign up adds a `Description`: "Use at least 15 characters."
 - Full-width submit `Button` with `isPending`. A `Link` below switches between the two pages.
 - Wrong credentials show one `Alert`: "Email or password is incorrect." Never say which.
 - Keep what the current pages already do: `method="post"`, the `autoComplete` values, and clearing the password when the route is hidden.
