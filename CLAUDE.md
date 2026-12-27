@@ -34,6 +34,8 @@ The project uses npm (`package-lock.json`).
 npm run dev      # dev server at http://localhost:3000
 npm run build    # production build
 npm run start    # serve the production build
+npm test         # unit tests once; `npm test -- lib/auth` for some of them
+npm run test:watch  # rerun tests on change
 npm run lint     # ESLint over the repo; `npx eslint app/page.tsx` for one file
 
 # Type-check without building. typegen first: it generates global route types
@@ -41,7 +43,7 @@ npm run lint     # ESLint over the repo; `npx eslint app/page.tsx` for one file
 npx next typegen && npx tsc --noEmit
 ```
 
-No test runner is configured.
+Vitest runs `*.test.ts` files, kept beside the code they test, in a plain Node environment (`vitest.config.mts`). There is no DOM, so hooks and components cannot be tested yet. `MONGODB_URI` is blank in tests: mock the database.
 
 ## Architecture
 

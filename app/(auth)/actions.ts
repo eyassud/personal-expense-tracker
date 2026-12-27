@@ -20,6 +20,14 @@ import {
 
 const HOME = "/dashboard";
 
+/**
+ * The type is not enforced at run time, and NextAuth throws on a malformed
+ * URL. It replaces a URL on another origin with this app's own.
+ */
+function isUsableUrl(url: unknown): url is string {
+  return typeof url === "string" && (url.startsWith("/") || URL.canParse(url));
+}
+
 export async function logIn(
   input: LoginInput,
   callbackUrl?: string,
@@ -30,9 +38,7 @@ export async function logIn(
   try {
     return await signIn("credentials", {
       ...parsed.data,
-      // The type is not enforced at run time, so check it. NextAuth replaces a
-      // URL on another origin with this app's own.
-      redirectTo: typeof callbackUrl === "string" ? callbackUrl : HOME,
+      redirectTo: isUsableUrl(callbackUrl) ? callbackUrl : HOME,
     });
   } catch (error) {
     if (error instanceof TooManyAttempts) {

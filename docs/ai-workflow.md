@@ -101,6 +101,6 @@ Approving a plan does not approve commits, pushes, pull requests or deployments.
 
 - [ ] Only what was approved has changed
 - [ ] The change follows the relevant files in `docs/`, and any that became out of date are updated
-- [ ] `npm run lint`, `npx next typegen && npx tsc --noEmit` and `npm run build` pass
+- [ ] `npm test`, `npm run lint`, `npx next typegen && npx tsc --noEmit` and `npm run build` pass
 - [ ] The behaviour was tried, not just compiled
 - [ ] The report states failures, skipped checks and any difference from the plan

@@ -26,8 +26,12 @@ export async function createAccount({ name, email, password }: SignUpInput) {
     await createDefaultCategories(user._id);
   } catch (error) {
     // Leave nothing behind, so the person can try again.
-    await Category.deleteMany({ userId: user._id });
-    await User.deleteOne({ _id: user._id });
+    // Settle both, so that one failing neither stops the other nor hides the
+    // original error.
+    await Promise.allSettled([
+      Category.deleteMany({ userId: user._id }),
+      User.deleteOne({ _id: user._id }),
+    ]);
     throw error;
   }
   return true;

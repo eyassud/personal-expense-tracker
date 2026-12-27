@@ -402,13 +402,22 @@ export const hashPassword = (password: string) => hash(password, OPTIONS);
 
 let dummyHash: Promise<string> | undefined;
 
+function getDummyHash() {
+  dummyHash ??= hashPassword("unused").catch((error) => {
+    // Forget the failed attempt so the next login can retry.
+    dummyHash = undefined;
+    throw error;
+  });
+  return dummyHash;
+}
+
 /** With no stored hash, does the same work and returns false. */
 export async function verifyPassword(
   passwordHash: string | undefined,
   password: string,
 ) {
   const matches = await verify(
-    passwordHash ?? (await (dummyHash ??= hashPassword("unused"))),
+    passwordHash ?? (await getDummyHash()),
     password,
   );
   return passwordHash !== undefined && matches;
@@ -458,6 +467,14 @@ export async function verifyCredentials(input: unknown, headers: Headers) {
 From `app/(auth)/actions.ts`, which starts with `"use server"`:
 
 ```ts
+/**
+ * The type is not enforced at run time, and NextAuth throws on a malformed
+ * URL. It replaces a URL on another origin with this app's own.
+ */
+function isUsableUrl(url: unknown): url is string {
+  return typeof url === "string" && (url.startsWith("/") || URL.canParse(url));
+}
+
 export async function logIn(
   input: LoginInput,
   callbackUrl?: string,
@@ -468,9 +485,7 @@ export async function logIn(
   try {
     return await signIn("credentials", {
       ...parsed.data,
-      // The type is not enforced at run time, so check it. NextAuth replaces a
-      // URL on another origin with this app's own.
-      redirectTo: typeof callbackUrl === "string" ? callbackUrl : HOME,
+      redirectTo: isUsableUrl(callbackUrl) ? callbackUrl : HOME,
     });
   } catch (error) {
     if (error instanceof TooManyAttempts) {

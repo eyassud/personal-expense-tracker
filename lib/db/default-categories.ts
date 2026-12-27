@@ -33,9 +33,14 @@ export async function createDefaultCategories(userId: Types.ObjectId) {
       { ordered: false, throwOnValidationError: true },
     );
   } catch (error) {
+    const writeErrors =
+      error instanceof mongoose.mongo.MongoBulkWriteError
+        ? [error.writeErrors].flat()
+        : [];
+    // An empty list is another failure, such as a lost connection.
     const onlyDuplicates =
-      error instanceof mongoose.mongo.MongoBulkWriteError &&
-      [error.writeErrors].flat().every(({ code }) => code === DUPLICATE_KEY);
+      writeErrors.length > 0 &&
+      writeErrors.every(({ code }) => code === DUPLICATE_KEY);
     if (!onlyDuplicates) throw error;
   }
 }
