@@ -36,6 +36,7 @@ npm run build    # production build
 npm run start    # serve the production build
 npm test         # unit tests once; `npm test -- lib/auth` for some of them
 npm run test:watch  # rerun tests on change
+npm run test:coverage  # unit tests with a coverage summary; full report in coverage/index.html
 npm run lint     # ESLint over the repo; `npx eslint app/page.tsx` for one file
 
 # Type-check without building. typegen first: it generates global route types
