@@ -340,8 +340,8 @@ export function AddExpense({
 ```
 
 - **Labels** are always visible. Placeholders are never the only hint. Mark optional fields "(optional)".
-- **Validation** runs on submit, and HeroUI focuses the first invalid field. Return server errors through the `Form`'s `validationErrors`, keyed by field name.
-- **Failures** that are not about one field go in an `Alert` with `role="alert"` at the top of the form. Keep everything the user typed.
+- **Validation** runs on submit, and HeroUI focuses the first invalid field. Return server errors through the `Form`'s `validationErrors`, keyed by field name. Each invalid field shows a `FieldError`.
+- **Every failed submit** also shows an `Alert` with `role="alert"` at the top of the form: "Check the highlighted fields." for invalid fields, or the specific problem. Keep everything the user typed. The code is in `docs/errors-and-validation.md`, section 5.
 - **Accidental loss:** form modals set `isDismissable={false}` so a stray tap outside does not close them. Escape, Cancel and the close button still work.
 - **Fields inside cards and modals** use `variant="secondary"`, which stays visible on a white surface.
 
