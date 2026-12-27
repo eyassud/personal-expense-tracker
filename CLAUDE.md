@@ -15,6 +15,8 @@ Before writing or changing any code, check `docs/` for files relevant to the tas
 - `docs/ai-workflow.md`: every task that involves code.
 - `docs/ui.md`: any UI work (pages, components, forms, styling, UI text).
 - `docs/auth.md`: authentication, sessions, new routes, Server Actions or Route Handlers, and anything that reads or writes user data.
+- `docs/routing.md`: adding, renaming or moving pages, layouts, Route Handlers or folders in `app/`; `proxy.ts`; links, redirects and URL parameters.
+- `docs/best-practices.md`: any React or Next.js code (components, data fetching, caching, Server Actions, performance). `docs/auth.md` and `docs/ui.md` take priority over it.
 
 If a request or the existing code conflicts with a doc, point out the conflict and ask before deviating. If a change makes a doc out of date, update the doc in the same change.
 
