@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { AuthCard } from "../_components/auth-card";
-import { AuthForm } from "../_components/auth-form";
-import { PasswordField, TextField } from "../_components/fields";
+import { SignupForm } from "../_components/signup-form";
 
 export const metadata: Metadata = {
   title: "Sign up | Expense Tracker",
@@ -19,16 +18,7 @@ export default function SignupPage() {
         href: "/login",
       }}
     >
-      <AuthForm submitLabel="Create account">
-        <TextField label="Name" name="name" autoComplete="name" />
-        <TextField
-          label="Email"
-          name="email"
-          type="email"
-          autoComplete="email"
-        />
-        <PasswordField autoComplete="new-password" minLength={15} />
-      </AuthForm>
+      <SignupForm />
     </AuthCard>
   );
 }

@@ -1,3 +1,4 @@
+import { Card, linkVariants, Typography } from "@heroui/react";
 import Link from "next/link";
 
 type AuthCardProps = {
@@ -14,23 +15,18 @@ export function AuthCard({
   children,
 }: AuthCardProps) {
   return (
-    <div className="w-full max-w-sm">
-      <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8 dark:border-zinc-800 dark:bg-zinc-950">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">
-          {description}
-        </p>
-        <div className="mt-6">{children}</div>
-      </div>
-      <p className="mt-6 text-center text-sm text-zinc-600 dark:text-zinc-400">
-        {footer.text}{" "}
-        <Link
-          href={footer.href}
-          className="rounded-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-        >
+    <Card className="w-full max-w-sm">
+      <Card.Header>
+        <Typography type="h1">{title}</Typography>
+        <Card.Description>{description}</Card.Description>
+      </Card.Header>
+      <Card.Content>{children}</Card.Content>
+      <Card.Footer className="flex justify-center gap-1">
+        <Typography>{footer.text}</Typography>
+        <Link href={footer.href} className={linkVariants().base()}>
           {footer.linkLabel}
         </Link>
-      </p>
-    </div>
+      </Card.Footer>
+    </Card>
   );
 }

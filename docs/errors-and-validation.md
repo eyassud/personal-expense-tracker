@@ -2,7 +2,7 @@
 
 How the app checks input, and what people see when something goes wrong. Zod checks every input, and HeroUI's `Alert` shows every error.
 
-This describes the target. Zod and HeroUI are not installed yet. Written against Next.js 16.5.3, Zod 4 and the HeroUI v3 docs.
+The shared code below is built and used by login and sign-up, except `section-boundary.tsx`. The expense and category examples show the pattern to follow. Written against Next.js 16.5.3, Zod 4 and HeroUI v3.
 
 Related: `docs/auth.md` for access checks, `docs/ui.md` for form layout, `docs/routing.md` for error files and API status codes.
 
@@ -213,21 +213,34 @@ import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CHECK_FIELDS, type ActionState } from "./result";
 
+type Options = {
+  onSuccess?: () => void;
+  /** Shown when the request itself fails, such as when offline. */
+  failureMessage?: string;
+};
+
 export function useFormAction(
+  // Actions that redirect on success resolve to nothing.
   action: (formData: FormData) => Promise<ActionState | undefined>,
-  onSuccess?: () => void,
+  {
+    onSuccess,
+    failureMessage = "Could not save. Check your connection and try again.",
+  }: Options = {},
 ) {
   const [state, setState] = useState<ActionState>({ error: null });
   const [isPending, startTransition] = useTransition();
 
   function submit(formData: FormData) {
+    // Clear the last error now: after a redirect there is no later chance, and
+    // Next.js keeps this form's state while the page is hidden.
+    setState({ error: null });
     startTransition(async () => {
       let next: ActionState;
       try {
         next = (await action(formData)) ?? { error: null };
       } catch (error) {
         unstable_rethrow(error); // Lets redirects through, such as to /login.
-        next = { error: "Could not save. Check your connection and try again." };
+        next = { error: failureMessage };
       }
       startTransition(() => setState(next));
       if (next.error === null) onSuccess?.();
@@ -246,9 +259,11 @@ export function useFormAction(
 ```tsx
 const { error, fieldErrors, isPending, submit, handleInvalid } = useFormAction(
   addCategory,
-  () => {
-    setIsOpen(false);
-    toast.success("Category added");
+  {
+    onSuccess: () => {
+      setIsOpen(false);
+      toast.success("Category added");
+    },
   },
 );
 
@@ -282,6 +297,7 @@ What happens on submit:
 3. **If the request itself fails**, the `Alert` says so and the form keeps its contents.
 
 - Submit through `onSubmit`, as above, not `action={...}`. React clears a form after a form action, even a failed one.
+- Pass `failureMessage` when "Could not save" does not fit, as login does.
 - Without `unstable_rethrow`, an expired session would show "Could not save" instead of the login page.
 
 ### The same rules in the browser

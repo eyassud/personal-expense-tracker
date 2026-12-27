@@ -5,7 +5,7 @@ How to keep this app fast and correct. Every rule comes from Vercel's [React Bes
 - Numbers such as **[1.5]** are the source's rule numbers. All 70 rules are covered.
 - **Here:** marks an adaptation to this project. It is not in the source. Section 9 lists where the two disagree.
 - `docs/auth.md` and `docs/ui.md` win over this file. A speed-up never justifies skipping a check in `docs/auth.md`.
-- Examples use the `lib/data/` layer from `docs/auth.md`. Most of those functions, and HeroUI and `zod`, do not exist in the project yet.
+- Examples use the `lib/data/` layer from `docs/auth.md`. Most of those functions do not exist in the project yet.
 
 ## 1. Priorities
 

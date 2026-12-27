@@ -23,7 +23,7 @@ If a request or the existing code conflicts with a doc, point out the conflict a
 
 ## Status
 
-Despite the name, no expense-tracking code exists yet: the home page and root layout are still the unmodified `create-next-app` starter (including the placeholder `metadata`). `/login` and `/signup` (in `app/(auth)/`) are UI only. The MongoDB connection and models exist, but nothing uses the models yet and there is no auth.
+Authentication works: sign-up, login, logout, revocable sessions, rate limits and route protection. `/dashboard` only greets the user; no expense or category features exist yet. Email verification and password reset are not built, and `docs/auth.md` requires them before launch.
 
 ## Commands
 
@@ -60,7 +60,7 @@ Relevant guides under `node_modules/next/dist/docs/app/`: `getting-started/cachi
 
 ### Database
 
-MongoDB through Mongoose. Copy `.env.example` to `.env.local` to set `MONGODB_URI` (a local MongoDB by default).
+MongoDB through Mongoose. Copy `.env.example` to `.env.local` and set `AUTH_SECRET`; `MONGODB_URI` defaults to a local MongoDB.
 
 - `await connectToDatabase()` from `lib/db/connect.ts` before any database operation. It is server-only and shares one connection; do not call `mongoose.connect` elsewhere.
 - `GET /api/health` pings the database and returns 200 or 503.
@@ -69,10 +69,8 @@ MongoDB through Mongoose. Copy `.env.example` to `.env.local` to set `MONGODB_UR
 - Before saving an expense, check that its category belongs to the same user.
 - Money is an integer in minor units (`amountMinor`), in the user's single currency. Expense dates are midnight UTC.
 - Dashboard and monthly totals are aggregated from expenses, not stored.
-- Signup should call `createDefaultCategories(userId)` from `lib/db/default-categories.ts`.
+- Signup (`lib/auth/sign-up.ts`) creates the default categories from `lib/db/default-categories.ts`.
 
 ### Styling
 
-Tailwind runs through the `@tailwindcss/turbopack` loader rule in `next.config.ts`, not PostCSS. There is no `tailwind.config.*` or PostCSS config; theme tokens are defined in `app/globals.css` with `@theme inline`, backed by CSS variables. Dark mode follows `prefers-color-scheme`.
-
-`body` in `globals.css` sets Arial, so the Geist fonts loaded in `app/layout.tsx` apply only where `font-sans` / `font-mono` is used.
+Tailwind runs through the `@tailwindcss/turbopack` loader rule in `next.config.ts`, not PostCSS. There is no `tailwind.config.*` or PostCSS config; `app/globals.css` imports Tailwind and the HeroUI theme. `next-themes` (in `app/providers.tsx`) switches dark mode with a class on `<html>`, following the system by default.

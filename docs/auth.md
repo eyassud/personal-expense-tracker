@@ -2,7 +2,7 @@
 
 How users sign in, how routes are protected, and how each user is kept to their own data. NextAuth handles sign-in, session cookies and sign-out. The app decides what a signed-in user may touch.
 
-This describes the target. NextAuth is not installed yet, and `/login` and `/signup` are UI only. The code below was type-checked, built and run against Next.js 16.5.3, `next-auth` 5.0.0-beta.32 and MongoDB.
+Sign-up, login, logout, route protection and rate limiting are built. Email verification and password reset are not (section 8). The `lib/data/expenses.ts` and `/api/expenses` examples show the pattern to follow; those files do not exist yet.
 
 ## 1. Rules
 
@@ -37,7 +37,9 @@ Version 5 is still labelled beta, while npm's `latest` is version 4. This projec
 | `AUTH_SECRET` | At least 32 random bytes, different in each environment. It encrypts the session cookie, so anyone who has it can forge one. Changing it signs everyone out. |
 | `AUTH_URL` | The app's public origin, such as `https://expenses.example.com`. Must be `https` in production, which also makes the cookie `Secure`. |
 
-Add both names to `.env.example`, without a real secret. Never prefix either with `NEXT_PUBLIC_`.
+| `TRUSTED_IP_HEADER` | Optional. The header your host puts the visitor's IP address in. Turns on the per-IP limits in section 8. |
+
+Keep the names in `.env.example`, without a real secret. Never prefix any with `NEXT_PUBLIC_`.
 
 | File | Purpose |
 | --- | --- |
@@ -46,7 +48,7 @@ Add both names to `.env.example`, without a real secret. Never prefix either wit
 | `auth.ts` | NextAuth itself |
 | `app/api/auth/[...nextauth]/route.ts` | NextAuth's endpoints |
 | `app/(auth)/actions.ts` | `logIn`, `signUp`, `logOut` |
-| `lib/auth/` | Passwords, stored sessions, `requireUserId()` |
+| `lib/auth/` | Passwords, stored sessions, rate limits, account creation, `requireUserId()` |
 | `lib/data/` | The only code that reads or writes user data |
 
 ## 3. Route protection
@@ -121,7 +123,7 @@ NextAuth's password login supports only JWT sessions, not its database sessions.
 
 ```ts
 import "server-only";
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { authConfig } from "./auth.config";
 import { verifyCredentials } from "./lib/auth/credentials";
@@ -136,7 +138,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     Credentials({
       credentials: { email: {}, password: {} },
-      authorize: (credentials) => verifyCredentials(credentials),
+      authorize: (credentials, request) =>
+        verifyCredentials(credentials, request.headers),
     }),
   ],
   callbacks: {
@@ -157,6 +160,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   events: {
     async signOut(message) {
       if ("token" in message) await deleteSession(message.token?.sid);
+    },
+  },
+  logger: {
+    error(error) {
+      // A wrong password is not a fault.
+      if (!(error instanceof CredentialsSignin)) console.error(error);
     },
   },
 });
@@ -227,9 +236,9 @@ export const { GET, POST } = handlers;
 
 ```ts
 import "server-only";
-import { cache } from "react";
 import { Types } from "mongoose";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { auth } from "@/auth";
 
 /** The signed-in user's ID, or null. Deduplicated within one render. */
@@ -406,27 +415,33 @@ export async function verifyPassword(
 
 ```ts
 import "server-only";
-import { z } from "zod";
+import { CredentialsSignin } from "next-auth";
 import { connectToDatabase } from "@/lib/db/connect";
 import { User } from "@/lib/db/models/user";
+import { loginSchema } from "@/lib/validation/auth";
 import { verifyPassword } from "./password";
+import { allowLogin, clearLoginAttempt, getClientIp } from "./rate-limit";
 
-const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().max(254),
-  password: z.string().min(1).max(128),
-});
+export class TooManyAttempts extends CredentialsSignin {
+  code = "too_many_attempts";
+}
 
-export async function verifyCredentials(input: unknown) {
+/** Runs for every login, including direct calls to NextAuth's endpoint. */
+export async function verifyCredentials(input: unknown, headers: Headers) {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) return null;
   const { email, password } = parsed.data;
+  const ip = getClientIp(headers);
 
-  // TODO: rate limit here, before hashing (section 8).
+  if (!(await allowLogin(email, ip))) throw new TooManyAttempts();
 
   await connectToDatabase();
   const user = await User.findOne({ email }).select("+passwordHash");
   const valid = await verifyPassword(user?.passwordHash, password);
-  return user && valid ? { id: user.id as string } : null;
+  if (!user || !valid) return null;
+
+  await clearLoginAttempt(email, ip);
+  return { id: user.id as string };
 }
 ```
 
@@ -439,26 +454,27 @@ export async function verifyCredentials(input: unknown) {
 From `app/(auth)/actions.ts`, which starts with `"use server"`:
 
 ```ts
-type FormState = { error: string } | undefined;
+export async function logIn(formData: FormData): Promise<ActionState> {
+  const parsed = loginSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return invalidInput(parsed.error);
 
-export async function logIn(
-  _state: FormState,
-  formData: FormData,
-): Promise<FormState> {
+  const callbackUrl = formData.get("callbackUrl");
   try {
-    await signIn("credentials", {
-      email: formData.get("email"),
-      password: formData.get("password"),
+    return await signIn("credentials", {
+      ...parsed.data,
       // NextAuth replaces a URL on another origin with this app's own.
-      redirectTo: String(formData.get("callbackUrl") || "/dashboard"),
+      redirectTo: typeof callbackUrl === "string" ? callbackUrl : HOME,
     });
   } catch (error) {
+    if (error instanceof TooManyAttempts) {
+      return { error: "Too many attempts. Try again in 15 minutes." };
+    }
     if (error instanceof AuthError) {
       return {
         error:
           error.type === "CredentialsSignin"
             ? "Email or password is incorrect."
-            : "Could not log in. Try again.",
+            : "Could not log in. Try again in a moment.",
       };
     }
     throw error; // A successful login throws Next.js's redirect.
@@ -470,15 +486,15 @@ export async function logOut() {
 }
 ```
 
-- The proxy adds `callbackUrl` to the login URL. The page reads it from `searchParams` inside `<Suspense>` and passes it on in a hidden field. NextAuth only follows it within this app; do not add a `redirect` callback that loosens this.
-- Show one message for every wrong login, as `docs/ui.md` requires.
+- The proxy adds `callbackUrl` to the login URL. `LoginForm` reads it from `window.location` when the form is submitted. Do not use a hidden field streamed from `searchParams`: a password manager can submit before it arrives. NextAuth only follows it within this app; do not add a `redirect` callback that loosens this.
+- Show one message for every wrong login, as `docs/ui.md` requires. The rate limit message is the same whether or not the account exists.
 - Log out with a form that submits to `logOut`, never a link: a `GET` must not change anything.
 
 ### Sign up
 
-In this order:
+`signUp` validates and signs in; `lib/auth/sign-up.ts` creates the account. In this order:
 
-1. Validate name, email and password (15 to 128 characters) on the server. NIST recommends at least 15 when a password is the only factor. Keep the form's `minLength` and `docs/ui.md` in step.
+1. Validate name, email and password (15 to 128 characters) on the server. NIST recommends at least 15 when a password is the only factor. The form and the server share `signUpSchema`; keep `docs/ui.md` in step.
 2. Hash the password, then create the `User`. Let the unique email index reject duplicates; checking first leaves a race. Call `User.init()` beforehand so the index exists.
 3. Call `createDefaultCategories(user._id)`. If it fails, delete the new categories and user so the person can try again.
 4. Sign in through NextAuth.
@@ -493,15 +509,30 @@ Take only name, email and password from the form.
 | Forged requests (CSRF) | NextAuth's token on its endpoints; Next.js's origin check on Server Actions; `SameSite=Lax`. A Route Handler that changes data has only `SameSite`, so prefer Server Actions. |
 | Redirects to other sites | NextAuth's default `redirect` callback |
 | Database leak | Argon2id password hashes, hashed session IDs |
-| Password guessing | **Not handled yet.** See below. |
+| Password guessing | Rate limits, below |
+
+### Rate limits
+
+NextAuth has none, so `lib/auth/rate-limit.ts` counts attempts in MongoDB, where every server sees them. Keys are hashed, and a TTL index removes old counts.
+
+| Limit | Value |
+| --- | --- |
+| Failed logins per email | 5 in 15 minutes |
+| Failed logins per IP address | 20 in 15 minutes |
+| Sign-ups per IP address | 10 in an hour |
+
+- Logins are counted in `verifyCredentials`, not in `logIn`: `/api/auth/callback/credentials` can be called directly and skips the action.
+- An attempt is counted before the password is checked, so parallel guesses cannot slip through. A correct password takes it back.
+- IP limits are off until `TRUSTED_IP_HEADER` is set. Visitors can send such headers themselves, so set it only if your host sets or overwrites that header. Only its last entry is used.
 
 ### Required before launch
 
-- **Rate limiting.** NextAuth has none. Limit failed logins by email and by IP address, for example 5 per email and 20 per IP in 15 minutes. Do it in `verifyCredentials`, not in `logIn`: `/api/auth/callback/credentials` can be called directly and skips the action. Limit sign-ups by IP too. Store counts in MongoDB with a TTL index, because memory is not shared between servers. Trust `X-Forwarded-For` only when your own host sets it.
+- **`TRUSTED_IP_HEADER`.** Set it for your host, or only the email limit applies.
 - **Email verification and password reset.** Until these exist, anyone can register an address they do not own, and a forgotten password locks the user out. Reset links must be random, single-use, short-lived and stored hashed, and must call `deleteAllSessions`.
 
 ### Known gaps
 
+- **Locking someone out.** Entering wrong passwords for another person's email blocks their login for up to 15 minutes.
 - **Breached passwords.** New passwords are not checked against known breaches.
 - **Sign-up reveals registered emails**, because a duplicate is refused. Fixing it needs email verification.
 

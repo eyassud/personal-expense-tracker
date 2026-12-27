@@ -1,29 +1,44 @@
 "use client";
 
+import { Button, Form } from "@heroui/react";
+import { ErrorAlert } from "@/app/_components/error-alert";
+import type { ActionState } from "@/lib/validation/result";
+import { useFormAction } from "@/lib/validation/use-form-action";
+
 type AuthFormProps = {
+  action: (formData: FormData) => Promise<ActionState>;
   submitLabel: string;
+  failureMessage: string;
   children: React.ReactNode;
 };
 
-export function AuthForm({ submitLabel, children }: AuthFormProps) {
+export function AuthForm({
+  action,
+  submitLabel,
+  failureMessage,
+  children,
+}: AuthFormProps) {
+  const { error, fieldErrors, isPending, submit, handleInvalid } =
+    useFormAction(action, { failureMessage });
+
   return (
     // method="post" keeps credentials out of the URL if the form is submitted
     // before hydration.
-    <form
+    <Form
       method="post"
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-4"
+      validationErrors={fieldErrors}
+      onInvalid={handleInvalid}
       onSubmit={(event) => {
-        // TODO: connect to authentication once a backend exists.
         event.preventDefault();
+        submit(new FormData(event.currentTarget));
       }}
     >
+      {error ? <ErrorAlert title={error} /> : null}
       {children}
-      <button
-        type="submit"
-        className="h-11 rounded-lg bg-emerald-700 px-4 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-      >
+      <Button type="submit" variant="secondary" fullWidth isPending={isPending}>
         {submitLabel}
-      </button>
-    </form>
+      </Button>
+    </Form>
   );
 }

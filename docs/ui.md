@@ -2,7 +2,7 @@
 
 The interface for the expense tracker, built only from [HeroUI v3](https://heroui.com/docs/react/components) components with the default theme. Checked against `@heroui/react` 3.2.9.
 
-This describes the target. HeroUI is not installed yet, and only `/login` and `/signup` exist, as hand-styled pages to be replaced.
+HeroUI is set up, and `/login`, `/signup` and a minimal `/dashboard` are built. The rest describes the target.
 
 ## 1. Rules
 

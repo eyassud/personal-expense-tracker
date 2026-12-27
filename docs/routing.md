@@ -2,7 +2,7 @@
 
 How URLs, folders and route protection work in this app. It uses the Next.js 16 App Router, where folders inside `app/` define the URLs.
 
-This describes the target. Today only `/`, `/login`, `/signup` and `/api/health` exist, `/` is still the starter page, and there is no `proxy.ts`, so **nothing is protected yet**.
+Route protection is on. Today `/`, `/login`, `/signup`, a minimal `/dashboard`, `/api/health` and NextAuth's `/api/auth/*` exist. The rest describes the target.
 
 Related: `docs/auth.md` has the full authentication code, `docs/ui.md` describes each page, and `docs/best-practices.md` covers loading data quickly.
 
