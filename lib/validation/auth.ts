@@ -32,4 +32,5 @@ export const signUpSchema = z.object({
     .max(PASSWORD_MAX_LENGTH, `Use ${PASSWORD_MAX_LENGTH} characters or fewer.`),
 });
 
-export type SignUpInput = z.infer<typeof signUpSchema>;
+export type LoginInput = z.input<typeof loginSchema>;
+export type SignUpInput = z.input<typeof signUpSchema>;

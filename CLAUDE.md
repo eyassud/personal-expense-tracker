@@ -17,6 +17,7 @@ Before writing or changing any code, check `docs/` for files relevant to the tas
 - `docs/auth.md`: authentication, sessions, new routes, Server Actions or Route Handlers, and anything that reads or writes user data.
 - `docs/routing.md`: adding, renaming or moving pages, layouts, Route Handlers or folders in `app/`; `proxy.ts`; links, redirects and URL parameters.
 - `docs/errors-and-validation.md`: forms, Zod schemas, anything that accepts input, error messages, error pages and logging.
+- `docs/data-mutations.md`: anything that creates, changes or deletes data (Server Actions, writes in `lib/data/`, forms that save).
 - `docs/best-practices.md`: any React or Next.js code (components, data fetching, caching, Server Actions, performance). `docs/auth.md` and `docs/ui.md` take priority over it.
 
 If a request or the existing code conflicts with a doc, point out the conflict and ask before deviating. If a change makes a doc out of date, update the doc in the same change.

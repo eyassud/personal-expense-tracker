@@ -10,9 +10,9 @@ type Options = {
   failureMessage?: string;
 };
 
-export function useFormAction(
+export function useFormAction<Input>(
   // Actions that redirect on success resolve to nothing.
-  action: (formData: FormData) => Promise<ActionState | undefined>,
+  action: (input: Input) => Promise<ActionState | undefined>,
   {
     onSuccess,
     failureMessage = "Could not save. Check your connection and try again.",
@@ -21,14 +21,14 @@ export function useFormAction(
   const [state, setState] = useState<ActionState>({ error: null });
   const [isPending, startTransition] = useTransition();
 
-  function submit(formData: FormData) {
+  function submit(input: Input) {
     // Clear the last error now: after a redirect there is no later chance, and
     // Next.js keeps this form's state while the page is hidden.
     setState({ error: null });
     startTransition(async () => {
       let next: ActionState;
       try {
-        next = (await action(formData)) ?? { error: null };
+        next = (await action(input)) ?? { error: null };
       } catch (error) {
         unstable_rethrow(error); // Lets redirects through, such as to /login.
         next = { error: failureMessage };

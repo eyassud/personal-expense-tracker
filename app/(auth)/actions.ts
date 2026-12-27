@@ -6,7 +6,12 @@ import { signIn, signOut } from "@/auth";
 import { TooManyAttempts } from "@/lib/auth/credentials";
 import { allowSignUp, getClientIp } from "@/lib/auth/rate-limit";
 import { createAccount } from "@/lib/auth/sign-up";
-import { loginSchema, signUpSchema } from "@/lib/validation/auth";
+import {
+  loginSchema,
+  signUpSchema,
+  type LoginInput,
+  type SignUpInput,
+} from "@/lib/validation/auth";
 import {
   fieldError,
   invalidInput,
@@ -15,15 +20,18 @@ import {
 
 const HOME = "/dashboard";
 
-export async function logIn(formData: FormData): Promise<ActionState> {
-  const parsed = loginSchema.safeParse(Object.fromEntries(formData));
+export async function logIn(
+  input: LoginInput,
+  callbackUrl?: string,
+): Promise<ActionState> {
+  const parsed = loginSchema.safeParse(input);
   if (!parsed.success) return invalidInput(parsed.error);
 
-  const callbackUrl = formData.get("callbackUrl");
   try {
     return await signIn("credentials", {
       ...parsed.data,
-      // NextAuth replaces a URL on another origin with this app's own.
+      // The type is not enforced at run time, so check it. NextAuth replaces a
+      // URL on another origin with this app's own.
       redirectTo: typeof callbackUrl === "string" ? callbackUrl : HOME,
     });
   } catch (error) {
@@ -42,8 +50,8 @@ export async function logIn(formData: FormData): Promise<ActionState> {
   }
 }
 
-export async function signUp(formData: FormData): Promise<ActionState> {
-  const parsed = signUpSchema.safeParse(Object.fromEntries(formData));
+export async function signUp(input: SignUpInput): Promise<ActionState> {
+  const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) return invalidInput(parsed.error);
 
   if (!(await allowSignUp(getClientIp(await headers())))) {

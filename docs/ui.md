@@ -192,7 +192,11 @@ import {
   Alert, Button, Calendar, ColorSwatch, DateField, DatePicker, FieldError,
   Form, Input, Label, ListBox, Modal, NumberField, Select, TextField,
 } from "@heroui/react";
+import {
+  getLocalTimeZone, today, type DateValue,
+} from "@internationalized/date";
 import { useLayoutEffect, useState } from "react";
+import type { ExpenseInput } from "@/lib/validation/expense";
 
 type Category = { id: string; name: string; color: string };
 
@@ -201,20 +205,32 @@ type AddExpenseProps = {
   currency: string;
   formError?: string;
   isPending: boolean;
-  onSubmit: (data: FormData) => void;
+  onSubmit: (input: ExpenseInput) => void;
 };
 
 export function AddExpense({
   categories, currency, formError, isPending, onSubmit,
 }: AddExpenseProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [amount, setAmount] = useState(NaN); // NaN is an empty NumberField.
+  const [categoryId, setCategoryId] = useState("");
+  const [date, setDate] = useState<DateValue | null>(null);
+  const [description, setDescription] = useState("");
+
+  function open() {
+    setAmount(NaN);
+    setCategoryId("");
+    setDate(today(getLocalTimeZone()));
+    setDescription("");
+    setIsOpen(true);
+  }
 
   // Next.js hides routes instead of unmounting them, so close on leave.
   useLayoutEffect(() => () => setIsOpen(false), []);
 
   return (
     <Modal>
-      <Button variant="secondary" onPress={() => setIsOpen(true)}>
+      <Button variant="secondary" onPress={open}>
         Add expense
       </Button>
       <Modal.Backdrop
@@ -234,7 +250,12 @@ export function AddExpense({
                 className="flex flex-col gap-4"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  onSubmit(new FormData(event.currentTarget));
+                  onSubmit({
+                    amount,
+                    categoryId,
+                    date: date?.toString() ?? "",
+                    description,
+                  });
                 }}
               >
                 {formError && (
@@ -252,6 +273,8 @@ export function AddExpense({
                   fullWidth
                   variant="secondary"
                   minValue={0.01}
+                  value={amount}
+                  onChange={setAmount}
                   formatOptions={{ style: "currency", currency }}
                 >
                   <Label>Amount</Label>
@@ -261,7 +284,14 @@ export function AddExpense({
                   <FieldError className="text-danger-soft-foreground" />
                 </NumberField>
 
-                <Select name="categoryId" isRequired fullWidth variant="secondary">
+                <Select
+                  name="categoryId"
+                  isRequired
+                  fullWidth
+                  variant="secondary"
+                  value={categoryId || null}
+                  onChange={(id) => setCategoryId(String(id ?? ""))}
+                >
                   <Label>Category</Label>
                   <Select.Trigger>
                     <Select.Value />
@@ -281,7 +311,7 @@ export function AddExpense({
                   <FieldError className="text-danger-soft-foreground" />
                 </Select>
 
-                <DatePicker name="date" isRequired>
+                <DatePicker name="date" isRequired value={date} onChange={setDate}>
                   <Label>Date</Label>
                   <DateField.Group fullWidth variant="secondary">
                     <DateField.Input>
@@ -313,7 +343,14 @@ export function AddExpense({
                   </DatePicker.Popover>
                 </DatePicker>
 
-                <TextField name="description" maxLength={500} fullWidth variant="secondary">
+                <TextField
+                  name="description"
+                  maxLength={500}
+                  fullWidth
+                  variant="secondary"
+                  value={description}
+                  onChange={setDescription}
+                >
                   <Label>Description (optional)</Label>
                   <Input />
                   <FieldError className="text-danger-soft-foreground" />
@@ -339,6 +376,7 @@ export function AddExpense({
 }
 ```
 
+- **Values** live in typed state and are sent as a plain object, never `FormData` (`docs/data-mutations.md`, section 6). Keep `name` on each field so server errors find it.
 - **Labels** are always visible. Placeholders are never the only hint. Mark optional fields "(optional)".
 - **Validation** runs on submit, and HeroUI focuses the first invalid field. Return server errors through the `Form`'s `validationErrors`, keyed by field name. Each invalid field shows a `FieldError`.
 - **Every failed submit** also shows an `Alert` with `role="alert"` at the top of the form: "Check the highlighted fields." for invalid fields, or the specific problem. Keep everything the user typed. The code is in `docs/errors-and-validation.md`, section 5.

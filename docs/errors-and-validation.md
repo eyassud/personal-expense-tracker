@@ -4,7 +4,7 @@ How the app checks input, and what people see when something goes wrong. Zod che
 
 The shared code below is built and used by login and sign-up, except `section-boundary.tsx`. The expense and category examples show the pattern to follow. Written against Next.js 16.5.3, Zod 4 and HeroUI v3.
 
-Related: `docs/auth.md` for access checks, `docs/ui.md` for form layout, `docs/routing.md` for error files and API status codes.
+Related: `docs/data-mutations.md` for the whole path of a change, `docs/auth.md` for access checks, `docs/ui.md` for form layout, `docs/routing.md` for error files and API status codes.
 
 ## 1. Rules
 
@@ -43,8 +43,8 @@ Related: `docs/auth.md` for access checks, `docs/ui.md` for form layout, `docs/r
 import { z } from "zod";
 
 export const expenseSchema = z.object({
-  // Major units, as the form sends them: 12.57.
-  amount: z.coerce
+  // Major units: 12.57. An empty NumberField is NaN, which fails.
+  amount: z
     .number("Enter an amount.")
     .positive("Enter an amount greater than 0."),
   categoryId: z
@@ -67,16 +67,16 @@ export const expenseSchema = z.object({
 - **Use `safeParse`, not `parse`.** `parse` throws, which turns a typing mistake into a crash.
 - **Use the parsed `data`, never the original input.** It is trimmed, converted and has unknown fields removed.
 - **Give cross-field rules a `path`**, or the error belongs to no field: `.refine(({ from, to }) => from <= to, { path: ["to"], error: "Choose a date after the start date." })`.
-- **Derive types from schemas**: `z.infer<typeof expenseSchema>`. Do not write the type twice.
+- **Derive types from schemas**: `z.input<typeof expenseSchema>` for what a form sends, `z.output` for the parsed data. Do not write the type twice.
+- **Do not use `z.coerce`.** Forms send real numbers, and it makes the input type `unknown`.
 - **Keep limits equal to the Mongoose model's.** Zod produces the messages; the model is the last safety net. If a Mongoose `ValidationError` ever happens, a schema is missing a rule.
 - **Schema files run in the browser too.** Never import database code or secrets into them.
 - Do not put `userId` in a schema. It comes from the session.
 
 | Input | Checked in | If invalid |
 | --- | --- | --- |
-| Form data | Server Action | Return `fieldErrors` |
+| Form input, a typed object | Server Action | Return `fieldErrors` |
 | Action arguments, such as an ID | Server Action | Return `error` |
-| Request body | Route Handler | `400` |
 | `params` | Data function | `notFound()` |
 | `searchParams` | Page, with `.catch()` on each field | Use the default. Never show an error. |
 
@@ -114,21 +114,21 @@ export function invalidInput(error: z.ZodError): ActionState {
 ```ts
 "use server";
 
-import mongoose from "mongoose";
 import { updateTag } from "next/cache";
 import { requireUserId } from "@/lib/auth/current-user";
 import { createCategory } from "@/lib/data/categories";
-import { categorySchema } from "@/lib/validation/category";
+import { isDuplicateKey } from "@/lib/db/errors";
+import { categorySchema, type CategoryInput } from "@/lib/validation/category";
 import {
   fieldError,
   invalidInput,
   type ActionState,
 } from "@/lib/validation/result";
 
-export async function addCategory(formData: FormData): Promise<ActionState> {
+export async function addCategory(input: CategoryInput): Promise<ActionState> {
   const userId = await requireUserId();
 
-  const parsed = categorySchema.safeParse(Object.fromEntries(formData));
+  const parsed = categorySchema.safeParse(input);
   if (!parsed.success) return invalidInput(parsed.error);
 
   try {
@@ -143,12 +143,6 @@ export async function addCategory(formData: FormData): Promise<ActionState> {
   updateTag(`categories:${userId}`);
   return { error: null };
 }
-
-function isDuplicateKey(error: unknown) {
-  return (
-    error instanceof mongoose.mongo.MongoServerError && error.code === 11000
-  );
-}
 ```
 
 - **Always in this order:** check the user, validate, change data, refresh the cache, return.
@@ -158,7 +152,7 @@ function isDuplicateKey(error: unknown) {
 - `redirect()` and `notFound()` work by throwing. Call them outside `try`.
 - Never return the submitted password, or any other input, in the result.
 
-`logIn` in `docs/auth.md` fits this shape: it returns `{ error }` or redirects. It also takes the previous state first, so pass `(formData) => logIn(undefined, formData)` to the hook below.
+`logIn` in `docs/auth.md` fits this shape: it returns an `ActionState` or redirects.
 
 ## 5. Showing errors
 
@@ -219,9 +213,9 @@ type Options = {
   failureMessage?: string;
 };
 
-export function useFormAction(
+export function useFormAction<Input>(
   // Actions that redirect on success resolve to nothing.
-  action: (formData: FormData) => Promise<ActionState | undefined>,
+  action: (input: Input) => Promise<ActionState | undefined>,
   {
     onSuccess,
     failureMessage = "Could not save. Check your connection and try again.",
@@ -230,14 +224,14 @@ export function useFormAction(
   const [state, setState] = useState<ActionState>({ error: null });
   const [isPending, startTransition] = useTransition();
 
-  function submit(formData: FormData) {
+  function submit(input: Input) {
     // Clear the last error now: after a redirect there is no later chance, and
     // Next.js keeps this form's state while the page is hidden.
     setState({ error: null });
     startTransition(async () => {
       let next: ActionState;
       try {
-        next = (await action(formData)) ?? { error: null };
+        next = (await action(input)) ?? { error: null };
       } catch (error) {
         unstable_rethrow(error); // Lets redirects through, such as to /login.
         next = { error: failureMessage };
@@ -257,6 +251,7 @@ export function useFormAction(
 ```
 
 ```tsx
+const [input, setInput] = useState<CategoryInput>(initial);
 const { error, fieldErrors, isPending, submit, handleInvalid } = useFormAction(
   addCategory,
   {
@@ -274,11 +269,18 @@ return (
     onInvalid={handleInvalid}
     onSubmit={(event) => {
       event.preventDefault();
-      submit(new FormData(event.currentTarget));
+      submit(input);
     }}
   >
     {error ? <ErrorAlert title={error} /> : null}
-    <TextField name="name" isRequired fullWidth validate={validateName}>
+    <TextField
+      name="name"
+      isRequired
+      fullWidth
+      value={input.name}
+      onChange={(name) => setInput((current) => ({ ...current, name }))}
+      validate={validateName}
+    >
       <Label>Name</Label>
       <Input />
       <FieldError className="text-danger-soft-foreground" />
@@ -296,7 +298,7 @@ What happens on submit:
 2. **On the server:** Zod checks everything again. HeroUI shows each `fieldErrors` message under the field with that `name`, and clears it when the person changes the field.
 3. **If the request itself fails**, the `Alert` says so and the form keeps its contents.
 
-- Submit through `onSubmit`, as above, not `action={...}`. React clears a form after a form action, even a failed one.
+- Submit through `onSubmit`, as above, not `action={...}`. A form action sends `FormData`, and React clears the form afterwards, even if it failed.
 - Pass `failureMessage` when "Could not save" does not fit, as login does.
 - Without `unstable_rethrow`, an expired session would show "Could not save" instead of the login page.
 
@@ -315,7 +317,7 @@ export const validateWith = (schema: z.ZodType) => (value: unknown) =>
 const validateName = validateWith(categorySchema.shape.name);
 ```
 
-- This suits text and number fields. Date pickers hold an object, not the text the form sends, so leave their format to the server.
+- This suits text and number fields. Date pickers hold an object, not the text the action receives, so leave their format to the server.
 - An empty `Select` or `DatePicker` with `isRequired` shows the browser's own wording. Replace it: `<FieldError>{({ validationDetails, validationErrors }) => validationDetails.valueMissing ? "Choose a category." : validationErrors.join(" ")}</FieldError>`.
 - Never check in the browser for things only the server knows, such as whether an email is registered.
 
@@ -370,17 +372,9 @@ export default function PageError({ retry }: { retry: () => void }) {
 
 ## 7. Route Handlers
 
-Use the same schemas, with JSON in place of an `Alert`:
+Route Handlers only read (`docs/data-mutations.md`), so they have no request body to check. Check the user first and return `401` with `{ "error": "Unauthorized" }`. Check IDs and search parameters with the same schemas.
 
-```ts
-const body = await request.json().catch(() => null); // Not valid JSON
-const parsed = expenseSchema.safeParse(body);
-if (!parsed.success) {
-  return Response.json(invalidInput(parsed.error), { status: 400 });
-}
-```
-
-Check the user first, and return `401` with `{ "error": "Unauthorized" }`. Let unexpected errors throw: Next.js logs them and answers `500` without details. Status codes are in `docs/routing.md`, section 9.
+Let unexpected errors throw: Next.js logs them and answers `500` without details. Status codes are in `docs/routing.md`, section 9.
 
 ## 8. Logging
 
@@ -406,7 +400,7 @@ export const onRequestError: Instrumentation.onRequestError = (
 ```
 
 - **Do not log** `request.headers`, which contain the session cookie, or `request.path`, whose query can contain search text. `context.routePath` is the pattern, such as `/expenses/[id]`.
-- **Do not log** form data, passwords or amounts. MongoDB's duplicate-key errors include the value, such as an email address; another reason to catch them.
+- **Do not log** form input, passwords or amounts. MongoDB's duplicate-key errors include the value, such as an email address; another reason to catch them.
 - **Do not log expected errors.** Invalid input is not a fault, and it buries real ones.
 - An error you catch and do not rethrow never reaches `onRequestError`. Log it yourself if it matters.
 - In production, Next.js replaces the message of server component errors with a general one before it reaches the browser, and adds a `digest` that matches the log. This is a safety net, not a reason to show `error.message`: errors thrown in the browser keep theirs, and development shows them all.
@@ -427,7 +421,7 @@ Say what happened, then what to do. Use sentence case, plain words and no blame.
 
 ## 10. Before merging a change
 
-- [ ] Every action and handler uses `safeParse` on its input, after checking the user
+- [ ] Every action uses `safeParse` on its input, after checking the user
 - [ ] Every rule a person can break has its own message
 - [ ] Field names, schema keys and `fieldErrors` keys match
 - [ ] Every error is shown with `ErrorAlert`; invalid fields also have a `FieldError`

@@ -87,7 +87,7 @@ lib/data/expenses.ts          Reads and writes; never inside app/
 | --- | --- | --- |
 | Plural nouns for collections | `/expenses` | `/expense`, `/expense-list` |
 | Lowercase, words joined by hyphens | `/recurring-expenses` | `/recurringExpenses` |
-| No verbs; the action is a form or an HTTP method | `DELETE /api/expenses/[id]` | `/api/deleteExpense` |
+| No verbs; changes are Server Actions | `/expenses/[id]` | `/expenses/delete` |
 | The words the UI uses | `/categories` | `/tags` |
 | `[id]` for the resource; a specific name for one nested in it | `/expenses/[id]/receipts/[receiptId]` | `/expenses/[expense]` |
 | At most one resource inside another | `/expenses?category=…` | `/categories/[id]/expenses/[expenseId]` |
@@ -250,15 +250,12 @@ Parallel routes (`@slot`) and intercepting routes (`(.)folder`) can give a modal
 
 ## 9. Route Handlers
 
-Pages read from `lib/data/` directly and change data with Server Actions. **Add a Route Handler only when something other than our own pages calls it**: a webhook, a health check, a file download or an external client. Do not `fetch` your own API from a server component.
+Pages read from `lib/data/` directly and change data with Server Actions. **Add a Route Handler only to read, and only when something other than our own pages calls it**: a health check, a file download or an external client. Changes never go through one (`docs/data-mutations.md`). Do not `fetch` your own API from a server component.
 
 | Request | Does | Success |
 | --- | --- | --- |
 | `GET /api/expenses` | List | `200` |
-| `POST /api/expenses` | Create | `201` |
 | `GET /api/expenses/[id]` | Read | `200` |
-| `PATCH /api/expenses/[id]` | Change some fields | `200` |
-| `DELETE /api/expenses/[id]` | Delete | `204` |
 
 | Failure | Status |
 | --- | --- |
@@ -268,7 +265,7 @@ Pages read from `lib/data/` directly and change data with Server Actions. **Add 
 
 - Return errors as `{ "error": "Not found" }`.
 - Check the user with `getUserId()` and return `401`. `requireUserId()` redirects, which is wrong for an API.
-- `GET` never changes anything.
+- `GET` never changes anything. The only `POST` handler is NextAuth's own.
 - A folder cannot hold both `page.tsx` and `route.ts`. Keep handlers in `app/api/`.
 - Do not export `runtime` or `dynamic`; Cache Components does not support them.
 

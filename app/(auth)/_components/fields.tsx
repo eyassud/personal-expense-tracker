@@ -19,6 +19,8 @@ type AuthFieldProps = {
   name: string;
   type?: "text" | "email";
   autoComplete: string;
+  value: string;
+  onChange: (value: string) => void;
   validate: Validate;
 };
 
@@ -35,22 +37,16 @@ export function AuthField({ label, ...props }: AuthFieldProps) {
 type PasswordFieldProps = {
   autoComplete: "current-password" | "new-password";
   description?: string;
+  value: string;
+  onChange: (value: string) => void;
   validate: Validate;
 };
 
 export function PasswordField({ description, ...props }: PasswordFieldProps) {
-  const [password, setPassword] = useState("");
   const [isVisible, setIsVisible] = useState(false);
 
-  // Navigating away hides this route instead of unmounting it, so clear the
-  // password explicitly rather than leaving it in the hidden page.
-  useLayoutEffect(
-    () => () => {
-      setPassword("");
-      setIsVisible(false);
-    },
-    [],
-  );
+  // Navigating away hides this route instead of unmounting it.
+  useLayoutEffect(() => () => setIsVisible(false), []);
 
   return (
     <TextField
@@ -58,8 +54,6 @@ export function PasswordField({ description, ...props }: PasswordFieldProps) {
       fullWidth
       variant="secondary"
       name="password"
-      value={password}
-      onChange={setPassword}
       {...props}
     >
       <Label>Password</Label>

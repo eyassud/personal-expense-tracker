@@ -315,9 +315,13 @@ export async function updateExpense(id: string, input: ExpenseInput) {
 
   // Name each field: never spread request data into a query or an update.
   const { categoryId, amountMinor, date, description } = input;
+  const fields = { categoryId, amountMinor, date };
   const result = await Expense.updateOne(
     { _id: id, userId },
-    { $set: { categoryId, amountMinor, date, description } },
+    // Mongoose drops undefined from $set, so clear the description explicitly.
+    description === undefined
+      ? { $set: fields, $unset: { description: 1 } }
+      : { $set: { ...fields, description } },
   );
   return result.matchedCount === 1;
 }
@@ -335,7 +339,7 @@ export async function getMonthTotal(from: Date, to: Date) {
 
 - **IDs from the client are only lookups.** Always pair them: `{ _id: id, userId }`. `findById` ignores the owner.
 - **Check linked records.** An expense's category must belong to the same user.
-- **Name every field you write.** Spreading a request body into a query or update lets the client choose the fields. Validate input with `zod` in the action or handler first.
+- **Name every field you write.** Spreading a request body into a query or update lets the client choose the fields. Validate input with `zod` in the action first. `docs/data-mutations.md` has the complete pattern for changes, including amounts and a reason for each failure.
 - **Return plain objects with only the fields needed.** Never return a `User` document.
 
 A Route Handler turns "not found" and "not yours" into the same response:
@@ -454,15 +458,18 @@ export async function verifyCredentials(input: unknown, headers: Headers) {
 From `app/(auth)/actions.ts`, which starts with `"use server"`:
 
 ```ts
-export async function logIn(formData: FormData): Promise<ActionState> {
-  const parsed = loginSchema.safeParse(Object.fromEntries(formData));
+export async function logIn(
+  input: LoginInput,
+  callbackUrl?: string,
+): Promise<ActionState> {
+  const parsed = loginSchema.safeParse(input);
   if (!parsed.success) return invalidInput(parsed.error);
 
-  const callbackUrl = formData.get("callbackUrl");
   try {
     return await signIn("credentials", {
       ...parsed.data,
-      // NextAuth replaces a URL on another origin with this app's own.
+      // The type is not enforced at run time, so check it. NextAuth replaces a
+      // URL on another origin with this app's own.
       redirectTo: typeof callbackUrl === "string" ? callbackUrl : HOME,
     });
   } catch (error) {
@@ -506,7 +513,7 @@ Take only name, email and password from the form.
 | Risk | Handled by |
 | --- | --- |
 | Stolen cookie | `HttpOnly`, `Secure`, both time limits, revocation |
-| Forged requests (CSRF) | NextAuth's token on its endpoints; Next.js's origin check on Server Actions; `SameSite=Lax`. A Route Handler that changes data has only `SameSite`, so prefer Server Actions. |
+| Forged requests (CSRF) | NextAuth's token on its endpoints; Next.js's origin check on Server Actions; `SameSite=Lax`. A Route Handler has only `SameSite`, so never change data in one (`docs/data-mutations.md`). |
 | Redirects to other sites | NextAuth's default `redirect` callback |
 | Database leak | Argon2id password hashes, hashed session IDs |
 | Password guessing | Rate limits, below |

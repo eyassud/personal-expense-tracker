@@ -5,19 +5,21 @@ import { ErrorAlert } from "@/app/_components/error-alert";
 import type { ActionState } from "@/lib/validation/result";
 import { useFormAction } from "@/lib/validation/use-form-action";
 
-type AuthFormProps = {
-  action: (formData: FormData) => Promise<ActionState>;
+type AuthFormProps<Input> = {
+  input: Input;
+  action: (input: Input) => Promise<ActionState>;
   submitLabel: string;
   failureMessage: string;
   children: React.ReactNode;
 };
 
-export function AuthForm({
+export function AuthForm<Input>({
+  input,
   action,
   submitLabel,
   failureMessage,
   children,
-}: AuthFormProps) {
+}: AuthFormProps<Input>) {
   const { error, fieldErrors, isPending, submit, handleInvalid } =
     useFormAction(action, { failureMessage });
 
@@ -31,7 +33,7 @@ export function AuthForm({
       onInvalid={handleInvalid}
       onSubmit={(event) => {
         event.preventDefault();
-        submit(new FormData(event.currentTarget));
+        submit(input);
       }}
     >
       {error ? <ErrorAlert title={error} /> : null}
