@@ -24,7 +24,7 @@ If a request or the existing code conflicts with a doc, point out the conflict a
 
 ## Status
 
-Authentication works: sign-up, login, logout, revocable sessions, rate limits and route protection. `/dashboard` only greets the user; no expense or category features exist yet. Email verification and password reset are not built, and `docs/auth.md` requires them before launch.
+Authentication works: sign-up, login, logout, revocable sessions, rate limits and route protection. Signed-in pages share a navbar with an account menu (name, email, log out). `/dashboard` only greets the user; no expense or category features exist yet. Email verification and password reset are not built, and `docs/auth.md` requires them before launch.
 
 ## Commands
 

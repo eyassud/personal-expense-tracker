@@ -2,7 +2,7 @@
 
 The interface for the expense tracker, built only from [HeroUI v3](https://heroui.com/docs/react/components) components with the default theme. Checked against `@heroui/react` 3.2.9.
 
-HeroUI is set up, and `/login`, `/signup` and a minimal `/dashboard` are built. The rest describes the target.
+HeroUI is set up, and `/login`, `/signup`, a minimal `/dashboard` and the header with its account menu are built. The rest describes the target.
 
 ## 1. Rules
 
@@ -91,10 +91,14 @@ Signed-in routes share one layout: a skip link, a sticky header and one `<main i
 
 | Part | Components | Below `md` (768px) | `md` and up |
 | --- | --- | --- | --- |
-| Header | `Surface` around `<header>` | Menu button, app name, **Add expense** | App name, nav links, **Add expense**, account menu |
+| Header | `Surface` around `<header>` | Menu button, app name, **Add expense**, account menu | App name, nav links, **Add expense**, account menu |
 | Navigation | `next/link` + `buttonVariants` | In a `Drawer` with `placement="left"` | Inline |
-| Account | `Dropdown` with an `Avatar` trigger | In the same `Drawer` | Name, Settings, Log out |
+| Account | `Dropdown` with an `Avatar` trigger | Avatar only | Avatar and name |
 | Page | `<main>` | `px-4 py-6`, one column | `px-6`, centred, `max-w-6xl` |
+
+The account menu shows the name and email, then Settings and Log out. If the profile cannot be loaded, it is labelled "Account" and still offers Log out.
+
+Built so far: the app name, which links to `/dashboard`, and the account menu without Settings. Add the navigation links, the drawer, **Add expense** and Settings along with the features they lead to.
 
 Navigation is Dashboard, Expenses and Categories. The current page has `aria-current="page"` as well as a different variant:
 
