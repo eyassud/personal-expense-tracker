@@ -1,13 +1,9 @@
-export default function AuthLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+import { Typography } from "@heroui/react";
+
+export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center bg-zinc-50 px-4 py-12 font-sans dark:bg-black">
-      <p className="mb-8 text-lg font-semibold tracking-tight">
-        Expense Tracker
-      </p>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-12">
+      <Typography weight="semibold">Expense Tracker</Typography>
       {children}
     </main>
   );
